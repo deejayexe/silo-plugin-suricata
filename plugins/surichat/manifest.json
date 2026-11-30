@@ -1,6 +1,6 @@
 {
   "plugin_id": "local.surichat",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "checksum": "__CHECKSUM__",
   "silo_api_version": "v1",
   "supported_platforms": [
@@ -124,6 +124,51 @@
             "label": "Second reminder delay after first (hours)",
             "control": "ADMIN_FORM_CONTROL_NUMBER",
             "description": "Hours to wait after the first attempt before a second email, if still unread. Default: 4."
+          }
+        ]
+      }
+    },
+    {
+      "key": "gotify",
+      "title": "Gotify notifications",
+      "json_schema": "{\"type\": \"object\", \"properties\": {\"enabled\": {\"type\": \"boolean\", \"default\": false}, \"server_url\": {\"type\": \"string\"}, \"app_token\": {\"type\": \"string\", \"writeOnly\": true}, \"language\": {\"type\": \"string\", \"enum\": [\"es\", \"en\"], \"default\": \"es\"}, \"time_zone\": {\"type\": \"string\"}}, \"additionalProperties\": false}",
+      "admin_form": {
+        "fields": [
+          {
+            "key": "enabled",
+            "label": "Enable Gotify notifications",
+            "control": "ADMIN_FORM_CONTROL_SWITCH",
+            "description": "Send the full text of new user messages to your Gotify application."
+          },
+          {
+            "key": "server_url",
+            "label": "Gotify server URL",
+            "control": "ADMIN_FORM_CONTROL_TEXT",
+            "description": "Base address of your Gotify server, such as https://gotify.example.com."
+          },
+          {
+            "key": "app_token",
+            "label": "Gotify application token",
+            "control": "ADMIN_FORM_CONTROL_PASSWORD",
+            "secret": true,
+            "description": "Enter an application token from Gotify. Legacy tokens and enhanced gtfya tokens are supported."
+          },
+          {
+            "key": "language",
+            "label": "Notification language",
+            "control": "ADMIN_FORM_CONTROL_SELECT",
+            "default_value": "es",
+            "options": [
+              {"value": "es", "label": "Español"},
+              {"value": "en", "label": "English"}
+            ],
+            "description": "Set the language of the title and timestamp format."
+          },
+          {
+            "key": "time_zone",
+            "label": "Time zone",
+            "control": "ADMIN_FORM_CONTROL_TEXT",
+            "description": "Enter an IANA time zone such as Europe/Madrid. Leave blank to use the Silo server's local time."
           }
         ]
       }
