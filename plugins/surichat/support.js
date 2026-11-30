@@ -90,9 +90,12 @@ function renderLanguage() {
     "#back": "Volver", "#intro": "Chat privado de soporte para usuarios de Silo.", "label[for=language]": "Idioma", "#panel h2": "Conversaciones",
     "label[for=directory]": "Iniciar conversación", "#retry-directory": "Reintentar",
     "#older": "Ver mensajes anteriores",
-    "label[for=message]": "Mensaje", "#send": "Enviar", "#read": "Marcar como leído",
-    "#cancel-reply": "Cancelar respuesta",
+    "label[for=message]": "Mensaje", "#read": "Marcar como leído", "#cancel-reply": "Cancelar respuesta",
+    "#reply-action span": "Responder", "#delete-action span": "Eliminar",
   })) document.querySelector(selector).textContent = tr(label);
+  el("send").setAttribute("aria-label", tr("Enviar"));
+  el("send").title = tr("Enviar");
+  el("message-menu").setAttribute("aria-label", tr("Acciones del mensaje"));
   el("message").placeholder = tr("Escribe un mensaje…");
   el("messages").setAttribute("aria-label", tr("Historial"));
   renderTitle();
@@ -147,6 +150,9 @@ let sending = false;
 let removing = false;
 let replyingTo = null;
 let deleteCursor = null;
+let menuTrigger = null;
+let menuMessage = null;
+let composerFrame = 0;
 
 function quoteMessage(message, prefix = "") {
   const quote = document.createElement("blockquote");
@@ -171,34 +177,96 @@ function renderReply() {
   el("reply-context").replaceChildren(...(message ? [quoteMessage(message, tr("Respondiendo a"))] : []));
 }
 
-function messageActions(message) {
-  const menu = document.createElement("details");
-  menu.className = "message-actions";
-  menu.setAttribute("name", "surichat-message-actions");
-  const label = document.createElement("summary");
-  label.textContent = "⋯";
-  label.setAttribute("aria-label", tr("Acciones del mensaje"));
-  const reply = document.createElement("button");
-  reply.type = "button";
-  reply.textContent = tr("Responder");
-  reply.addEventListener("click", () => {
-    menu.open = false;
-    replyingTo = message.id;
-    renderReply();
-    el("message").focus();
-  });
-  menu.append(label, reply);
-  if (message.can_delete) {
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.textContent = tr("Eliminar");
-    remove.addEventListener("click", () => {
-      menu.open = false;
-      deleteMessage(message.id);
-    });
-    menu.append(remove);
+function closeMessageMenu() {
+  if (!menuTrigger) return;
+  menuTrigger.setAttribute("aria-expanded", "false");
+  el("message-menu").hidden = true;
+  menuTrigger = menuMessage = null;
+}
+
+function viewportBounds() {
+  const viewport = window.visualViewport;
+  const left = viewport?.offsetLeft ?? 0;
+  const top = viewport?.offsetTop ?? 0;
+  return { left, top, right: left + (viewport?.width ?? innerWidth), bottom: top + (viewport?.height ?? innerHeight) };
+}
+
+function placeMessageMenu() {
+  if (!menuTrigger) return;
+  const anchor = menuTrigger.getBoundingClientRect();
+  const viewport = viewportBounds();
+  const history = el("history").getBoundingClientRect();
+  if (anchor.bottom <= Math.max(history.top, viewport.top) || anchor.top >= Math.min(history.bottom, viewport.bottom)) {
+    closeMessageMenu();
+    return;
   }
-  return menu;
+  const menu = el("message-menu");
+  const message = menuTrigger.closest("li").getBoundingClientRect();
+  const width = menu.offsetWidth;
+  const height = menu.offsetHeight;
+  const below = message.bottom + 4;
+  const above = message.top - height - 4;
+  const bottom = viewport.bottom - height - 8;
+  const top = below <= bottom ? below : above >= viewport.top + 8 ? above : Math.min(anchor.bottom + 4, bottom);
+  menu.style.left = Math.max(viewport.left + 8, Math.min(anchor.right - width, viewport.right - width - 8)) + "px";
+  menu.style.top = Math.max(viewport.top + 8, top) + "px";
+}
+
+function openMessageMenu(trigger, message) {
+  const wasOpen = menuTrigger === trigger;
+  closeMessageMenu();
+  if (wasOpen) return;
+  menuTrigger = trigger;
+  menuMessage = message;
+  trigger.setAttribute("aria-expanded", "true");
+  el("delete-action").hidden = !message.can_delete;
+  el("message-menu").hidden = false;
+  placeMessageMenu();
+  if (menuTrigger) el("reply-action").focus({ preventScroll: true });
+}
+
+function messageActions(message) {
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = "message-trigger";
+  trigger.textContent = "⋯";
+  trigger.setAttribute("aria-label", tr("Acciones del mensaje"));
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.setAttribute("aria-controls", "message-menu");
+  trigger.addEventListener("click", () => openMessageMenu(trigger, message));
+  return trigger;
+}
+
+function revealComposer() {
+  const input = el("message");
+  const viewport = window.visualViewport;
+  if (viewport && viewport.scale !== 1) return;
+  // Some mobile browsers shrink only the visual viewport for the keyboard.
+  // Keep enough document space to scroll the controls clear of that edge.
+  const inset = viewport ? Math.max(0, innerHeight - viewport.height) : 0;
+  if (document.activeElement !== input || el("compose").hidden) {
+    // A tap on Send can blur the text field before its click arrives.
+    if (inset === 0) document.body.style.removeProperty("--keyboard-inset");
+    return;
+  }
+  document.body.style.setProperty("--keyboard-inset", inset + "px");
+  const area = viewportBounds();
+  const row = input.parentElement.getBoundingClientRect();
+  if (row.bottom > area.bottom - 12) {
+    window.scrollBy({ top: row.bottom - area.bottom + 12, behavior: "instant" });
+  } else if (row.top < area.top + 12) {
+    window.scrollBy({ top: row.top - area.top - 12, behavior: "instant" });
+  }
+}
+
+function scheduleComposerReveal() {
+  cancelAnimationFrame(composerFrame);
+  composerFrame = requestAnimationFrame(revealComposer);
+}
+
+function focusComposer() {
+  el("message").focus({ preventScroll: true });
+  scheduleComposerReveal();
 }
 
 function applyDeletions(ids) {
@@ -222,6 +290,7 @@ function applyDeletions(ids) {
 }
 
 function render(scroll) {
+  closeMessageMenu();
   const history = el("history");
   const offset = history.scrollHeight - history.scrollTop;
   const items = messages.map(message => {
@@ -466,10 +535,51 @@ el("directory").addEventListener("change", event => {
 });
 el("retry-directory").addEventListener("click", loadDirectory);
 
+el("reply-action").addEventListener("click", () => {
+  if (!menuMessage) return;
+  replyingTo = menuMessage.id;
+  closeMessageMenu();
+  renderReply();
+  focusComposer();
+});
+
+el("delete-action").addEventListener("click", () => {
+  if (!menuMessage?.can_delete) return;
+  const id = menuMessage.id;
+  const trigger = menuTrigger;
+  closeMessageMenu();
+  trigger.focus({ preventScroll: true });
+  deleteMessage(id);
+});
+
+document.addEventListener("pointerdown", event => {
+  if (menuTrigger && !menuTrigger.contains(event.target) && !el("message-menu").contains(event.target)) closeMessageMenu();
+});
+document.addEventListener("focusin", event => {
+  if (menuTrigger && !menuTrigger.contains(event.target) && !el("message-menu").contains(event.target)) closeMessageMenu();
+});
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || !menuTrigger) return;
+  const trigger = menuTrigger;
+  closeMessageMenu();
+  trigger.focus({ preventScroll: true });
+  event.preventDefault();
+});
+document.addEventListener("scroll", placeMessageMenu, true);
+
+function viewportResized() {
+  placeMessageMenu();
+  scheduleComposerReveal();
+}
+window.addEventListener("resize", viewportResized);
+window.visualViewport?.addEventListener("resize", viewportResized);
+el("message").addEventListener("focus", scheduleComposerReveal);
+el("message").addEventListener("blur", scheduleComposerReveal);
+
 el("cancel-reply").addEventListener("click", () => {
   replyingTo = null;
   renderReply();
-  el("message").focus();
+  focusComposer();
 });
 
 async function deleteMessage(id) {
