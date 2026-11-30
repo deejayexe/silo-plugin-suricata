@@ -44,6 +44,10 @@
           <p class="empty" id="empty" hidden></p>
         </div>
         <form class="composer" id="compose" hidden>
+          <div id="reply-preview" class="reply-preview" hidden>
+            <div id="reply-context"></div>
+            <button id="cancel-reply" type="button">Cancelar respuesta</button>
+          </div>
           <label for="message">Mensaje</label>
           <div><textarea id="message" rows="2" maxlength="2000" placeholder="Escribe un mensaje…" required></textarea><button id="send">Enviar</button></div>
         </form>

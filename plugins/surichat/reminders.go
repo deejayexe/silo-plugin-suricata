@@ -97,7 +97,7 @@ func migrateReminderCounts(ctx context.Context, db *sql.DB) error {
 const pendingReminders = `
 	SELECT m.id, CASE WHEN m.from_admin = 1 THEN m.user_id ELSE 0 END AS recipient
     FROM message m LEFT JOIN mail_message_attempt a ON a.message_id=m.id
-    WHERE ((a.message_id IS NULL AND m.sent_at<=?)
+	    WHERE m.deleted=0 AND ((a.message_id IS NULL AND m.sent_at<=?)
         OR (a.attempts=1 AND a.attempted_at<=?)) AND (
 		(m.from_admin = 1 AND NOT EXISTS (
 			SELECT 1 FROM read_cursor r WHERE r.user_id=m.user_id

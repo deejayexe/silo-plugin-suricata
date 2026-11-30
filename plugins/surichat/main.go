@@ -83,7 +83,7 @@ func (s *support) configure(_ context.Context, entries []*pb.ConfigEntry) error 
 			}
 		case "gotify":
 			if fields["enabled"].GetBoolValue() {
-				gotify, err := newGotifySettings(value("server_url"), value("app_token"), value("language"), value("time_zone"))
+				gotify, err := newGotifySettings(value("server_url"), value("app_token"), value("language"))
 				if err != nil {
 					log.Printf("surichat: Gotify configuration: %v", err)
 				} else {
@@ -162,6 +162,10 @@ func (s *support) storage(ctx context.Context) (*sql.DB, settings, error) {
 		db.Close()
 		return nil, cfg, err
 	}
+	if err := migrateMessageActions(ctx, db); err != nil {
+		db.Close()
+		return nil, cfg, err
+	}
 	s.db, s.dbPath = db, cfg.database
 	return db, cfg, nil
 }
@@ -223,7 +227,7 @@ func (s *support) Handle(ctx context.Context, req *pb.HandleHTTPRequest) (*pb.Ha
 	if (path == "/find" || path == "/directory") && method == http.MethodGet && !viewer.Admin {
 		return fail(403, "Acceso reservado a administración."), nil
 	}
-	if !(method == http.MethodGet && (path == "/state" || path == "/find" || path == "/directory") || method == http.MethodPost && (path == "/send" || path == "/read")) {
+	if !(method == http.MethodGet && (path == "/state" || path == "/find" || path == "/directory") || method == http.MethodPost && (path == "/send" || path == "/read" || path == "/delete")) {
 		return fail(404, "Ruta desconocida."), nil
 	}
 	db, cfg, err := s.storage(ctx)
@@ -237,9 +241,11 @@ func (s *support) Handle(ctx context.Context, req *pb.HandleHTTPRequest) (*pb.Ha
 	case "/directory":
 		return listUsers(ctx, cfg, query(req, "cursor")), nil
 	case "/state":
-		return s.state(ctx, db, viewer, query(req, "user"), query(req, "before")), nil
+		return s.state(ctx, db, viewer, query(req, "user"), query(req, "before"), query(req, "after_delete")), nil
 	case "/read":
 		return s.markRead(ctx, db, viewer, req), nil
+	case "/delete":
+		return s.deleteMessage(ctx, db, viewer, req), nil
 	default:
 		return s.send(ctx, db, cfg, viewer, req), nil
 	}
@@ -255,14 +261,17 @@ type account struct {
 	Unread int    `json:"unread,omitempty"`
 }
 type chatMessage struct {
-	ID     int64  `json:"id"`
-	Sender string `json:"sender"`
-	Admin  bool   `json:"admin"`
-	Body   string `json:"body"`
-	At     string `json:"at"`
+	ID        int64         `json:"id"`
+	Sender    string        `json:"sender"`
+	Admin     bool          `json:"admin"`
+	Body      string        `json:"body"`
+	At        string        `json:"at"`
+	Deleted   bool          `json:"deleted,omitempty"`
+	CanDelete bool          `json:"can_delete,omitempty"`
+	Reply     *messageQuote `json:"reply,omitempty"`
 }
 
-func (s *support) state(ctx context.Context, db *sql.DB, v httproute.Viewer, user, before string) *pb.HandleHTTPResponse {
+func (s *support) state(ctx context.Context, db *sql.DB, v httproute.Viewer, user, before, afterDelete string) *pb.HandleHTTPResponse {
 	out := struct {
 		Admin      bool          `json:"admin"`
 		Token      string        `json:"token"`
@@ -272,12 +281,13 @@ func (s *support) state(ctx context.Context, db *sql.DB, v httproute.Viewer, use
 		Viewer     string        `json:"viewer"`
 		Unread     int           `json:"unread"`
 		ChatUnread int           `json:"chat_unread"`
+		deletionState
 	}{Admin: v.Admin, Token: s.token(v), Accounts: []account{}, Messages: []chatMessage{}, Viewer: strconv.Itoa(v.UserID)}
 	target := v.UserID
 	if v.Admin {
 		target, _ = strconv.Atoi(user)
 		rows, err := db.QueryContext(ctx, `SELECT CAST(c.user_id AS TEXT), c.username,
-   (SELECT COUNT(*) FROM message m WHERE m.user_id=c.user_id AND m.from_admin=0
+   (SELECT COUNT(*) FROM message m WHERE m.user_id=c.user_id AND m.from_admin=0 AND m.deleted=0
      AND m.id>COALESCE(r.last_id,0))
    FROM conversation c LEFT JOIN read_cursor r
      ON r.user_id=c.user_id AND r.viewer_id=? AND r.viewer_admin=1
@@ -308,27 +318,41 @@ func (s *support) state(ctx context.Context, db *sql.DB, v httproute.Viewer, use
 	if !v.Admin {
 		err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM message m
           LEFT JOIN read_cursor r ON r.viewer_id=m.user_id AND r.user_id=m.user_id AND r.viewer_admin=0
-          WHERE m.user_id=? AND m.from_admin=1 AND m.id>COALESCE(r.last_id,0)`, target).Scan(&out.Unread)
+          WHERE m.user_id=? AND m.from_admin=1 AND m.deleted=0 AND m.id>COALESCE(r.last_id,0)`, target).Scan(&out.Unread)
 		if err != nil {
 			return databaseError(err)
 		}
 		out.ChatUnread = out.Unread
 	}
 	if target > 0 {
+		deletions, err := readDeletionState(ctx, db, target, afterDelete)
+		if err != nil {
+			return databaseError(err)
+		}
+		out.deletionState = deletions
 		cursor, _ := strconv.ParseInt(before, 10, 64)
-		if cursor <= 0 {
+		if deletions.ResetHistory || cursor <= 0 {
 			cursor = 1<<63 - 1
 		}
-		rows, err := db.QueryContext(ctx, `SELECT id,sender,from_admin,body,sent_at FROM message
-   WHERE user_id=? AND id<? ORDER BY id DESC LIMIT 51`, target, cursor)
+		rows, err := db.QueryContext(ctx, `SELECT m.id,m.sender,m.from_admin,m.body,m.sent_at,m.deleted>0,
+   m.author_id=? AND m.deleted=0, COALESCE(q.id,0),COALESCE(q.sender,''),
+   CASE WHEN length(q.body)>160 THEN substr(q.body,1,160)||'…' ELSE COALESCE(q.body,'') END,
+   COALESCE(q.deleted>0,0)
+   FROM message m LEFT JOIN message q ON q.id=m.reply_to AND q.user_id=m.user_id
+   WHERE m.user_id=? AND m.id<? ORDER BY m.id DESC LIMIT 51`, v.UserID, target, cursor)
 		if err != nil {
 			return databaseError(err)
 		}
 		defer rows.Close()
 		for rows.Next() {
 			var m chatMessage
-			if err := rows.Scan(&m.ID, &m.Sender, &m.Admin, &m.Body, &m.At); err != nil {
+			var quote messageQuote
+			if err := rows.Scan(&m.ID, &m.Sender, &m.Admin, &m.Body, &m.At, &m.Deleted, &m.CanDelete,
+				&quote.ID, &quote.Sender, &quote.Body, &quote.Deleted); err != nil {
 				return databaseError(err)
+			}
+			if quote.ID > 0 {
+				m.Reply = &quote
 			}
 			out.Messages = append(out.Messages, m)
 		}
@@ -391,11 +415,12 @@ func (s *support) send(ctx context.Context, db *sql.DB, cfg settings, v httprout
 		return fail(415, "Se esperaba una solicitud JSON.")
 	}
 	var input struct {
-		Body  string
-		User  string
-		Token string
+		Body    string
+		User    string
+		Token   string
+		ReplyTo int64 `json:"reply_to"`
 	}
-	if len(req.GetBody()) > 20000 || json.Unmarshal(req.GetBody(), &input) != nil {
+	if len(req.GetBody()) > 20000 || json.Unmarshal(req.GetBody(), &input) != nil || input.ReplyTo < 0 {
 		return fail(400, "Solicitud inválida.")
 	}
 	if !hmac.Equal([]byte(input.Token), []byte(s.token(v))) {
@@ -434,12 +459,22 @@ func (s *support) send(ctx context.Context, db *sql.DB, cfg settings, v httprout
 		return databaseError(err)
 	}
 	defer tx.Rollback()
+	if input.ReplyTo > 0 {
+		var replyExists bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM message WHERE user_id=? AND id=? AND deleted=0)`, target, input.ReplyTo).Scan(&replyExists); err != nil {
+			return databaseError(err)
+		}
+		if !replyExists {
+			return fail(409, "El mensaje citado ya no está disponible.")
+		}
+	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO conversation(user_id,username) VALUES (?,?)
  ON CONFLICT(user_id) DO UPDATE SET username=CASE WHEN ? THEN conversation.username ELSE excluded.username END`, target, name, v.Admin); err != nil {
 		return databaseError(err)
 	}
 	sentAt := time.Now().UTC().Truncate(time.Second)
-	result, err := tx.ExecContext(ctx, "INSERT INTO message(user_id,sender,from_admin,body,sent_at) VALUES (?,?,?,?,?)", target, sender, v.Admin, input.Body, sentAt.Format(time.RFC3339))
+	result, err := tx.ExecContext(ctx, `INSERT INTO message(user_id,sender,from_admin,body,sent_at,author_id,reply_to)
+ VALUES (?,?,?,?,?,?,NULLIF(?,0))`, target, sender, v.Admin, input.Body, sentAt.Format(time.RFC3339), v.UserID, input.ReplyTo)
 	if err != nil {
 		return databaseError(err)
 	}
