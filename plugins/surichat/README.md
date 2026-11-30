@@ -35,7 +35,7 @@ The first reminder defaults to **10 minutes** after an unread message and the se
 
 Reminders use the server's public branding and include a sign-in link when a public URL is set. Chat messages remain in the SQLite database.
 
-## Gotify notifications
+## Optional Gotify notifications
 
 1. Create a **Surichat** application in Gotify and copy its application token.
 2. In the Surichat plugin settings, open **Gotify notifications**, enable it and enter your Gotify server URL and application token. Surichat accepts legacy and enhanced `gtfya` application tokens.
