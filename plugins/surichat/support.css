@@ -46,6 +46,19 @@ button:disabled { opacity: .65; cursor: default; }
 #messages li.mine { align-self: end; background: var(--selected); }
 #messages .byline { display: block; color: var(--muted); font-size: .76rem; margin-bottom: 4px; }
 #messages p { white-space: pre-wrap; }
+.message-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.message-actions { flex: none; margin: -6px -8px 0 0; }
+.message-actions summary { display: grid; place-items: center; min-width: 44px; min-height: 44px; color: var(--accent); cursor: pointer; list-style: none; border-radius: 8px; }
+.message-actions summary::-webkit-details-marker { display: none; }
+.message-actions button { display: block; width: 100%; background: var(--canvas); color: var(--text); text-align: start; border: 1px solid var(--border); }
+.message-actions button + button { margin-top: 4px; }
+.message-quote { margin: 0 0 6px; padding: 6px 8px; border-inline-start: 2px solid var(--accent); color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
+.message-quote strong { color: var(--text); }
+#messages li.removed > p { color: var(--muted); font-style: italic; }
+.composer > .reply-preview { align-items: center; justify-content: space-between; margin-bottom: 8px; }
+#reply-context { min-width: 0; }
+#reply-context .message-quote { margin: 0; }
+#cancel-reply { flex: none; background: transparent; color: var(--accent); border: 1px solid var(--border); font-size: .8rem; }
 .empty, .status { color: var(--muted); }
 .status:not(:empty) { padding: 8px 16px 0; }
 @media (max-width: 730px) {

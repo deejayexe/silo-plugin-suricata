@@ -1,6 +1,6 @@
 {
   "plugin_id": "local.surichat",
-  "version": "0.4.9",
+  "version": "0.5.0",
   "checksum": "__CHECKSUM__",
   "silo_api_version": "v1",
   "supported_platforms": [
@@ -130,8 +130,8 @@
     },
     {
       "key": "gotify",
-      "title": "Gotify notifications",
-      "json_schema": "{\"type\": \"object\", \"properties\": {\"enabled\": {\"type\": \"boolean\", \"default\": false}, \"server_url\": {\"type\": \"string\"}, \"app_token\": {\"type\": \"string\", \"writeOnly\": true}, \"language\": {\"type\": \"string\", \"enum\": [\"es\", \"en\"], \"default\": \"es\"}, \"time_zone\": {\"type\": \"string\"}}, \"additionalProperties\": false}",
+      "title": "Gotify notifications (optional)",
+      "json_schema": "{\"type\": \"object\", \"properties\": {\"enabled\": {\"type\": \"boolean\", \"default\": false}, \"server_url\": {\"type\": \"string\"}, \"app_token\": {\"type\": \"string\", \"writeOnly\": true}, \"language\": {\"type\": \"string\", \"enum\": [\"es\", \"en\"], \"default\": \"es\"}}, \"additionalProperties\": false}",
       "admin_form": {
         "fields": [
           {
@@ -163,12 +163,6 @@
               {"value": "en", "label": "English"}
             ],
             "description": "Set the language of the title and timestamp format."
-          },
-          {
-            "key": "time_zone",
-            "label": "Time zone",
-            "control": "ADMIN_FORM_CONTROL_TEXT",
-            "description": "Enter an IANA time zone such as Europe/Madrid. Leave blank to use the Silo server's local time."
           }
         ]
       }
@@ -213,6 +207,12 @@
       "method": "GET",
       "path": "/find",
       "access": "admin"
+    },
+    {
+      "id": "delete-message",
+      "method": "POST",
+      "path": "/delete",
+      "access": "authenticated"
     },
     {
       "id": "mark-read",

@@ -27,6 +27,8 @@ Open **Surichat** from the Silo Web user menu. Users can write to their Silo adm
 
 Surichat marks new messages as read when the latest message is visible. Press **Enter** to send or **Shift+Enter** to add a line break.
 
+Open a message's **⋯** menu and select **Reply** to quote it. Select **Delete** on a message you sent to remove its text for both sides of the conversation. The history shows **Message deleted** where the original message appeared.
+
 ## Email reminders
 
 Enable **Email reminders** and enter your SMTP settings, a support mailbox address, and the public Silo URL. Surichat sends alerts about user messages to the support mailbox and alerts about replies to the user's Silo email address, when available.
@@ -38,8 +40,8 @@ Reminders use the server's public branding and include a sign-in link when a pub
 ## Optional Gotify notifications
 
 1. Create a **Surichat** application in Gotify and copy its application token.
-2. In the Surichat plugin settings, open **Gotify notifications**, enable it and enter your Gotify server URL and application token. Surichat accepts legacy and enhanced `gtfya` application tokens.
-3. Choose **Español** or **English** for the notification title and date format. Set **Time zone** to match the administrator's time zone or leave it blank to use the Silo server's local time.
+2. In the Surichat plugin settings, open **Gotify notifications (optional)**, enable it and enter your Gotify server URL and application token. Surichat accepts legacy and enhanced `gtfya` application tokens.
+3. Choose **Español** or **English** for the notification title and date format. Gotify timestamps use the Silo server's local time.
 
 When a user writes to the administrator, Gotify receives the user's Silo name, the full message and its original chat timestamp. Messages from the same user within five seconds can appear together. Open the conversation in Surichat to mark it as read and stop its pending email reminders.
 

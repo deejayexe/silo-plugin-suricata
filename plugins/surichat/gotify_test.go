@@ -47,7 +47,7 @@ func TestGotifyNotificationsFromChat(t *testing.T) {
 		{Key: "gotify", Value: &structpb.Struct{Fields: map[string]*structpb.Value{
 			"enabled": structpb.NewBoolValue(true), "server_url": structpb.NewStringValue(gotify.URL + "/gotify"),
 			"app_token": structpb.NewStringValue("Alegacy123"), "language": structpb.NewStringValue("es"),
-			"time_zone": structpb.NewStringValue("Atlantic/Canary"),
+			"time_zone": structpb.NewStringValue("Ignored/LegacySetting"),
 		}}},
 	}
 	if err := app.configure(t.Context(), entries); err != nil {
@@ -83,10 +83,6 @@ func TestGotifyNotificationsFromChat(t *testing.T) {
 	send(3, "Pedro", "user", "Tengo un problema\nY otra consulta", "", "", 201)
 	send(2, "Admin", "admin", "Respuesta del administrador", "3", "", 201)
 
-	zone, err := time.LoadLocation("Atlantic/Canary")
-	if err != nil {
-		t.Fatal(err)
-	}
 	rows, err := db.Query("SELECT sender, body, sent_at FROM message WHERE from_admin=0 ORDER BY id")
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +99,7 @@ func TestGotifyNotificationsFromChat(t *testing.T) {
 			t.Fatal(err)
 		}
 		title := name + " ha escrito en Surichat"
-		want[title] = append(want[title], body+" ("+sent.In(zone).Format("02/01/2006 15:04 MST")+")")
+		want[title] = append(want[title], body+" ("+sent.Local().Format("02/01/2006 15:04 MST")+")")
 	}
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
@@ -137,6 +133,8 @@ func TestGotifyEnhancedTokenAndEnglishNotification(t *testing.T) {
 	}
 	private := base64.RawURLEncoding.EncodeToString(seed)
 	public := ed25519.NewKeyFromSeed(seed).Public().(ed25519.PublicKey)
+	at := time.Date(2026, time.July, 25, 11, 34, 0, 0, time.UTC)
+	wantMessage := "Buenos días (" + at.Local().Format("Jan 2, 2006 15:04 MST") + ")"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := r.Header.Get("X-Gotify-Key")
 		parts := strings.Split(header, ".")
@@ -154,22 +152,17 @@ func TestGotifyEnhancedTokenAndEnglishNotification(t *testing.T) {
 			t.Error("Gotify would reject the signature")
 		}
 		var got struct{ Title, Message string }
-		if err := json.NewDecoder(r.Body).Decode(&got); err != nil || got.Title != "Pedro wrote in Surichat" || got.Message != "Buenos días (Jul 25, 2026 12:34 WEST)" {
+		if err := json.NewDecoder(r.Body).Decode(&got); err != nil || got.Title != "Pedro wrote in Surichat" || got.Message != wantMessage {
 			t.Errorf("wrong notification: %+v (%v)", got, err)
 		}
 		w.Write([]byte(`{"id":2}`))
 	}))
 	defer server.Close()
-	cfg, err := newGotifySettings(server.URL, "gtfya."+private, "en", "Atlantic/Canary")
+	cfg, err := newGotifySettings(server.URL, "gtfya."+private, "en")
 	if err != nil {
 		t.Fatal(err)
 	}
-	zone, err := time.LoadLocation(cfg.zone)
-	if err != nil {
-		t.Fatal(err)
-	}
-	at := time.Date(2026, time.July, 25, 11, 34, 0, 0, time.UTC)
-	if err := cfg.send(t.Context(), zone, []gotifyChatMessage{{sender: "Pedro", body: "Buenos días", at: at}}); err != nil {
+	if err := cfg.send(t.Context(), []gotifyChatMessage{{sender: "Pedro", body: "Buenos días", at: at}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -191,7 +184,13 @@ func TestGotifyConfigProtectsTokenAndRejectsRedirects(t *testing.T) {
 		if section.GetKey() != "gotify" {
 			continue
 		}
+		if section.GetTitle() != "Gotify notifications (optional)" {
+			t.Fatal("Gotify settings should be labeled optional")
+		}
 		for _, field := range section.GetAdminForm().GetFields() {
+			if field.GetKey() == "time_zone" {
+				t.Fatal("Gotify should use the server's local time")
+			}
 			if field.GetKey() == "app_token" {
 				secret = field.GetSecret() && field.GetControl() == pb.AdminFormControl_ADMIN_FORM_CONTROL_PASSWORD
 			}
@@ -201,7 +200,7 @@ func TestGotifyConfigProtectsTokenAndRejectsRedirects(t *testing.T) {
 		t.Fatal("Gotify token must be a secret password field")
 	}
 	for _, token := range []string{"gtfya.invalid", "gtfyc.invalid", "legacy\r\nsecret", ""} {
-		if _, err := newGotifySettings("https://gotify.example.test", token, "es", "UTC"); err == nil {
+		if _, err := newGotifySettings("https://gotify.example.test", token, "es"); err == nil {
 			t.Error("invalid application token accepted")
 		}
 	}
@@ -213,11 +212,11 @@ func TestGotifyConfigProtectsTokenAndRejectsRedirects(t *testing.T) {
 		http.Redirect(w, r, redirected.URL, http.StatusTemporaryRedirect)
 	}))
 	defer server.Close()
-	cfg, err := newGotifySettings(server.URL, "Alegacy123", "es", "UTC")
+	cfg, err := newGotifySettings(server.URL, "Alegacy123", "es")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cfg.send(t.Context(), time.UTC, []gotifyChatMessage{{body: "Hola", at: time.Now()}}); err == nil || strings.Contains(err.Error(), "Alegacy123") {
+	if err := cfg.send(t.Context(), []gotifyChatMessage{{body: "Hola", at: time.Now()}}); err == nil || strings.Contains(err.Error(), "Alegacy123") {
 		t.Fatal("redirect should fail without exposing the token")
 	}
 }

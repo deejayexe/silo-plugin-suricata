@@ -25,6 +25,15 @@ const translations = {
   "Escribe un mensaje…": "Write a message…",
   "Enviar": "Send",
   "Marcar como leído": "Mark as read",
+  "Acciones del mensaje": "Message actions",
+  "Responder": "Reply",
+  "Respondiendo a": "Replying to",
+  "Cancelar respuesta": "Cancel reply",
+  "Eliminar": "Delete",
+  "¿Eliminar este mensaje para los dos?": "Delete this message for both sides?",
+  "Mensaje eliminado": "Message deleted",
+  "No se pudo eliminar el mensaje.": "Could not delete the message.",
+  "El mensaje citado ya no está disponible.": "The quoted message is no longer available.",
   "Todavía no hay mensajes.": "No messages yet.",
   "Selecciona una conversación o un usuario.": "Choose a conversation or a user.",
   "Vuelve a abrir Surichat desde tu sesión de Silo.": "Reopen Surichat from your Silo session.",
@@ -82,6 +91,7 @@ function renderLanguage() {
     "label[for=directory]": "Iniciar conversación", "#retry-directory": "Reintentar",
     "#older": "Ver mensajes anteriores",
     "label[for=message]": "Mensaje", "#send": "Enviar", "#read": "Marcar como leído",
+    "#cancel-reply": "Cancelar respuesta",
   })) document.querySelector(selector).textContent = tr(label);
   el("message").placeholder = tr("Escribe un mensaje…");
   el("messages").setAttribute("aria-label", tr("Historial"));
@@ -134,7 +144,82 @@ let more = false;
 let revision = 0;
 let busy = false;
 let sending = false;
+let removing = false;
+let replyingTo = null;
+let deleteCursor = null;
 
+function quoteMessage(message, prefix = "") {
+  const quote = document.createElement("blockquote");
+  quote.className = "message-quote";
+  const name = document.createElement("strong");
+  name.textContent = prefix ? prefix + " " + message.sender : message.sender;
+  const text = document.createElement("p");
+  if (message.deleted) {
+    text.textContent = tr("Mensaje eliminado");
+  } else {
+    const chars = Array.from(message.body);
+    text.textContent = chars.length > 160 ? chars.slice(0, 160).join("") + "…" : message.body;
+  }
+  quote.append(name, text);
+  return quote;
+}
+
+function renderReply() {
+  const message = messages.find(item => item.id === replyingTo && !item.deleted);
+  if (!message) replyingTo = null;
+  el("reply-preview").hidden = !message;
+  el("reply-context").replaceChildren(...(message ? [quoteMessage(message, tr("Respondiendo a"))] : []));
+}
+
+function messageActions(message) {
+  const menu = document.createElement("details");
+  menu.className = "message-actions";
+  menu.setAttribute("name", "surichat-message-actions");
+  const label = document.createElement("summary");
+  label.textContent = "⋯";
+  label.setAttribute("aria-label", tr("Acciones del mensaje"));
+  const reply = document.createElement("button");
+  reply.type = "button";
+  reply.textContent = tr("Responder");
+  reply.addEventListener("click", () => {
+    menu.open = false;
+    replyingTo = message.id;
+    renderReply();
+    el("message").focus();
+  });
+  menu.append(label, reply);
+  if (message.can_delete) {
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = tr("Eliminar");
+    remove.addEventListener("click", () => {
+      menu.open = false;
+      deleteMessage(message.id);
+    });
+    menu.append(remove);
+  }
+  return menu;
+}
+
+function applyDeletions(ids) {
+  if (ids.size === 0) return false;
+  let changed = false;
+  for (const message of messages) {
+    if (ids.has(message.id) && !message.deleted) {
+      message.body = "";
+      message.deleted = true;
+      message.can_delete = false;
+      message.reply = null;
+      changed = true;
+    }
+    if (message.reply && ids.has(message.reply.id) && !message.reply.deleted) {
+      message.reply.body = "";
+      message.reply.deleted = true;
+      changed = true;
+    }
+  }
+  return changed;
+}
 
 function render(scroll) {
   const history = el("history");
@@ -142,18 +227,26 @@ function render(scroll) {
   const items = messages.map(message => {
     const item = document.createElement("li");
     item.classList.toggle("mine", message.admin === admin);
+    item.classList.toggle("removed", Boolean(message.deleted));
+    const head = document.createElement("div");
+    head.className = "message-head";
     const info = document.createElement("span");
     info.className = "byline";
     info.textContent = message.sender + " · " + date.format(new Date(message.at));
+    head.append(info);
+    if (!message.deleted) head.append(messageActions(message));
+    item.append(head);
+    if (message.reply) item.append(quoteMessage(message.reply));
     const body = document.createElement("p");
-    body.textContent = message.body;
-    item.append(info, body);
+    body.textContent = message.deleted ? tr("Mensaje eliminado") : message.body;
+    item.append(body);
     return item;
   });
   el("messages").replaceChildren(...items);
   el("older").hidden = !more;
   el("empty").hidden = items.length > 0;
   el("empty").textContent = tr(admin && !selected ? "Selecciona una conversación o un usuario." : "Todavía no hay mensajes.");
+  renderReply();
   renderUnread();
   if (scroll === "bottom") history.scrollTop = history.scrollHeight;
   if (scroll === "preserve") history.scrollTop = history.scrollHeight - offset;
@@ -209,8 +302,10 @@ async function refresh(mode = "latest", autoRead = true) {
   const params = new URLSearchParams();
   if (selected) params.set("user", selected.id);
   if (mode === "older" && messages.length) params.set("before", messages[0].id);
+  if (deleteCursor !== null) params.set("after_delete", deleteCursor);
   const data = await request("state?" + params);
   if (current !== revision) return;
+  if (!data.reset_history && deleteCursor !== null && data.delete_cursor < deleteCursor) return;
   if (token && token !== data.token || admin !== null && admin !== data.admin) {
     location.reload();
     return;
@@ -233,10 +328,21 @@ async function refresh(mode = "latest", autoRead = true) {
     renderLanguage();
   } else renderAccounts(accounts);
   const fresh = data.messages.reverse();
-  if (mode === "older") {
+  deleteCursor = data.delete_cursor ?? null;
+  const deleted = new Set(data.deleted_ids);
+  for (const item of fresh) {
+    if (item.deleted) deleted.add(item.id);
+    if (item.reply?.deleted) deleted.add(item.reply.id);
+  }
+  let scroll = null;
+  if (data.reset_history) {
+    messages = fresh;
+    more = data.more;
+    scroll = "bottom";
+  } else if (mode === "older") {
     messages = [...fresh, ...messages];
     more = data.more;
-    render("preserve");
+    scroll = "preserve";
   } else {
     const newest = messages.at(-1)?.id || 0;
     if (!messages.length || fresh.at(-1)?.id > newest) {
@@ -247,12 +353,14 @@ async function refresh(mode = "latest", autoRead = true) {
         messages = fresh;
         more = data.more;
       } else messages.push(...extra);
-      render(mode === "open" || atBottom ? "bottom" : "");
+      scroll = mode === "open" || atBottom ? "bottom" : "";
     }
   }
+  if (applyDeletions(deleted) || scroll !== null) render(scroll ?? "preserve");
   renderUnread();
   if (mode !== "latest" || status === "Vuelve a abrir Surichat desde tu sesión de Silo.") setStatus("");
-  const last = el("messages").lastElementChild?.getBoundingClientRect();
+  const activeMessages = el("messages").querySelectorAll("li:not(.removed)");
+  const last = activeMessages[activeMessages.length - 1]?.getBoundingClientRect();
   const history = el("history").getBoundingClientRect();
   if (autoRead && mode !== "older" && chatUnread && !document.hidden && last &&
       last.bottom <= Math.min(history.bottom, document.documentElement.clientHeight) + 1 &&
@@ -278,6 +386,7 @@ function run(mode) {
       renderDirectory();
       selected = null;
       messages = [];
+      replyingTo = deleteCursor = null;
       more = false;
       renderedAccounts = "";
       el("accounts").replaceChildren();
@@ -299,6 +408,7 @@ function openChat(account) {
   revision++;
   selected = account;
   messages = [];
+  replyingTo = deleteCursor = null;
   more = false;
   chatUnread = 0;
   renderTitle();
@@ -356,6 +466,35 @@ el("directory").addEventListener("change", event => {
 });
 el("retry-directory").addEventListener("click", loadDirectory);
 
+el("cancel-reply").addEventListener("click", () => {
+  replyingTo = null;
+  renderReply();
+  el("message").focus();
+});
+
+async function deleteMessage(id) {
+  if (removing || sending || !token || !confirm(tr("¿Eliminar este mensaje para los dos?"))) return;
+  const current = revision;
+  removing = true;
+  try {
+    await request("delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, user: selected?.id || "", token }),
+    });
+    if (current === revision) {
+      revision++;
+      applyDeletions(new Set([id]));
+      render("preserve");
+      await run("open");
+    }
+  } catch (error) {
+    if (current === revision) setStatus(error.message);
+  } finally {
+    removing = false;
+  }
+}
+
 el("message").addEventListener("keydown", event => {
   if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
   event.preventDefault();
@@ -364,19 +503,22 @@ el("message").addEventListener("keydown", event => {
 
 el("compose").addEventListener("submit", async event => {
   event.preventDefault();
-  if (sending || !token || admin && !selected) return;
+  if (sending || removing || !token || admin && !selected) return;
   sending = el("send").disabled = true;
   const input = el("message");
   const body = input.value;
+  const replyTo = replyingTo;
   const current = revision;
   try {
     await request("send", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ body, user: selected?.id || "", token }),
+      body: JSON.stringify({ body, user: selected?.id || "", token, reply_to: replyTo }),
     });
     if (current === revision) {
       if (input.value === body) input.value = "";
+      if (replyingTo === replyTo) replyingTo = null;
+      renderReply();
       await run("open");
       el("history").scrollTop = el("history").scrollHeight;
     }
@@ -393,7 +535,7 @@ el("language").addEventListener("change", event => {
   renderLanguage();
 });
 async function markRead() {
-  const through = messages.at(-1)?.id;
+  const through = messages.findLast(message => !message.deleted)?.id;
   if (marking || !through || !token) return;
   const current = revision;
   marking = el("read").disabled = true;
@@ -420,4 +562,4 @@ document.addEventListener("visibilitychange", () => {
 });
 renderLanguage();
 run("open");
-setInterval(() => { if (!document.hidden && !sending && !marking) run("latest"); }, 5000);
+setInterval(() => { if (!document.hidden && !sending && !removing && !marking) run("latest"); }, 5000);
