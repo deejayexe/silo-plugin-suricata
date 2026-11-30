@@ -40,16 +40,19 @@ var version string
 type support struct {
 	pb.UnimplementedHttpRoutesServer
 	pb.UnimplementedScheduledTaskServer
-	mu      sync.Mutex
-	config  settings
-	db      *sql.DB
-	dbPath  string
-	csrfKey [32]byte
+	mu            sync.Mutex
+	config        settings
+	db            *sql.DB
+	dbPath        string
+	csrfKey       [32]byte
+	gotifyPending []gotifyChatMessage
+	gotifyActive  bool
 }
 
 type settings struct {
 	database, serverURL, apiKey string
 	mail                        mailSettings
+	gotify                      gotifySettings
 }
 
 func main() {
@@ -78,6 +81,15 @@ func (s *support) configure(_ context.Context, entries []*pb.ConfigEntry) error 
 				firstMinutes: int(fields["first_delay_minutes"].GetNumberValue()),
 				repeatHours:  int(fields["repeat_delay_hours"].GetNumberValue()),
 			}
+		case "gotify":
+			if fields["enabled"].GetBoolValue() {
+				gotify, err := newGotifySettings(value("server_url"), value("app_token"), value("language"), value("time_zone"))
+				if err != nil {
+					log.Printf("surichat: Gotify configuration: %v", err)
+				} else {
+					cfg.gotify = gotify
+				}
+			}
 		}
 	}
 	if cfg.database == "" {
@@ -85,6 +97,9 @@ func (s *support) configure(_ context.Context, entries []*pb.ConfigEntry) error 
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if cfg.gotify != s.config.gotify {
+		s.gotifyPending = nil
+	}
 	s.config = cfg
 	return nil
 }
@@ -423,11 +438,21 @@ func (s *support) send(ctx context.Context, db *sql.DB, cfg settings, v httprout
  ON CONFLICT(user_id) DO UPDATE SET username=CASE WHEN ? THEN conversation.username ELSE excluded.username END`, target, name, v.Admin); err != nil {
 		return databaseError(err)
 	}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO message(user_id,sender,from_admin,body,sent_at) VALUES (?,?,?,?,?)", target, sender, v.Admin, input.Body, time.Now().UTC().Format(time.RFC3339)); err != nil {
+	sentAt := time.Now().UTC().Truncate(time.Second)
+	result, err := tx.ExecContext(ctx, "INSERT INTO message(user_id,sender,from_admin,body,sent_at) VALUES (?,?,?,?,?)", target, sender, v.Admin, input.Body, sentAt.Format(time.RFC3339))
+	if err != nil {
 		return databaseError(err)
 	}
 	if err = tx.Commit(); err != nil {
 		return databaseError(err)
+	}
+	if !v.Admin && cfg.gotify.endpoint != "" {
+		id, err := result.LastInsertId()
+		if err != nil {
+			log.Print("surichat: Gotify: could not identify the saved message")
+		} else {
+			s.queueGotify(cfg.gotify, gotifyChatMessage{id: id, userID: v.UserID, sender: sender, body: input.Body, at: sentAt})
+		}
 	}
 	return jsonResponse(201, map[string]bool{"ok": true})
 }

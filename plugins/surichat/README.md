@@ -35,4 +35,12 @@ The first reminder defaults to **10 minutes** after an unread message and the se
 
 Reminders use the server's public branding and include a sign-in link when a public URL is set. Chat messages remain in the SQLite database.
 
+## Gotify notifications
+
+1. Create a **Surichat** application in Gotify and copy its application token.
+2. In the Surichat plugin settings, open **Gotify notifications**, enable it and enter your Gotify server URL and application token. Surichat accepts legacy and enhanced `gtfya` application tokens.
+3. Choose **Español** or **English** for the notification title and date format. Set **Time zone** to match the administrator's time zone or leave it blank to use the Silo server's local time.
+
+When a user writes to the administrator, Gotify receives the user's Silo name, the full message and its original chat timestamp. Messages from the same user within five seconds can appear together. Open the conversation in Surichat to mark it as read and stop its pending email reminders.
+
 Linux amd64 and arm64 · English and Spanish · [MIT License](LICENSE)
