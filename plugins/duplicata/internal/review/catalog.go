@@ -189,9 +189,10 @@ func (c *Client) catalogVersions(ctx context.Context, id string, cfg Config) (ca
 
 func (h *Handler) catalogDeletion(ctx context.Context, req *pluginv1.HandleHTTPRequest, confirm bool) *pluginv1.HandleHTTPResponse {
 	var input struct {
-		Item  string `json:"content_id"`
-		File  string `json:"file_id"`
-		Token string `json:"token"`
+		Item        string `json:"content_id"`
+		File        string `json:"file_id"`
+		Token       string `json:"token"`
+		LastVersion bool   `json:"last_version"`
 	}
 	if json.Unmarshal(req.Body, &input) != nil || !validCatalogID(input.Item) || !validCatalogID(input.File) {
 		return failure(http.StatusBadRequest, errors.New("Select a catalog version"))
@@ -209,6 +210,10 @@ func (h *Handler) catalogDeletion(ctx context.Context, req *pluginv1.HandleHTTPR
 			plan.Item != input.Item || plan.Target.ID != input.File || time.Now().After(plan.Expires) {
 			h.mu.Unlock()
 			return failure(http.StatusConflict, expired)
+		}
+		if input.LastVersion != (plan.Keeper.ID == "") {
+			h.mu.Unlock()
+			return failure(http.StatusConflict, errors.New("Confirm the deletion shown in the review"))
 		}
 		h.catalogPlan = catalogDeletePlan{}
 	}
@@ -234,6 +239,10 @@ func (h *Handler) catalogDeletion(ctx context.Context, req *pluginv1.HandleHTTPR
 	if err = ctx.Err(); err != nil {
 		return failure(http.StatusConflict, err)
 	}
+	lastVersion := len(versions) == 1
+	if confirm && input.LastVersion != lastVersion {
+		return failure(http.StatusConflict, errors.New("The available versions changed; review the file again"))
+	}
 	targetIndex := -1
 	for i, v := range versions {
 		if v.ID == input.File {
@@ -253,6 +262,12 @@ func (h *Handler) catalogDeletion(ctx context.Context, req *pluginv1.HandleHTTPR
 		return failure(http.StatusConflict, err)
 	}
 	defer targetFile.close()
+	if lastVersion {
+		if confirm {
+			return h.removeVersion(targetFile, nil, details.Type)
+		}
+		return h.previewCatalogDeletion(user, details, target, Version{}, targetFile)
+	}
 	for _, keeper := range versions {
 		if !keeper.Ready || keeper.ID == target.ID || confirm && !sameReviewedVersion(keeper, plan.Keeper) {
 			continue
@@ -270,23 +285,28 @@ func (h *Handler) catalogDeletion(ctx context.Context, req *pluginv1.HandleHTTPR
 		if confirm {
 			return h.removeVersion(targetFile, keeperFile, details.Type)
 		}
-		if err = targetFile.check(); err != nil {
-			return failure(http.StatusConflict, err)
-		}
-		if err = targetFile.writable(); err != nil {
-			return failure(http.StatusConflict, err)
-		}
-		plan = catalogDeletePlan{
-			Token: token(), User: user, Item: input.Item, Type: details.Type,
-			Target: target, Keeper: keeper, Expires: time.Now().Add(time.Minute),
-		}
-		h.catalogPlan = plan
-		return jsonResponse(http.StatusOK, map[string]any{
-			"token": plan.Token, "size": target.Size, "path": targetFile.path, "keep_path": keeperFile.path,
-			"library": target.LibraryName, "keep_library": keeper.LibraryName,
-		})
+		return h.previewCatalogDeletion(user, details, target, keeper, targetFile)
 	}
 	return failure(http.StatusConflict, errors.New("Another verified file path must remain; review the versions again"))
+}
+
+// A plan with no keeper is created only when the catalog returned one version.
+func (h *Handler) previewCatalogDeletion(user string, item catalogDetails, target, keeper Version, file *heldFile) *pluginv1.HandleHTTPResponse {
+	if err := file.check(); err != nil {
+		return failure(http.StatusConflict, err)
+	}
+	if err := file.writable(); err != nil {
+		return failure(http.StatusConflict, err)
+	}
+	plan := catalogDeletePlan{
+		Token: token(), User: user, Item: item.ID, Type: item.Type,
+		Target: target, Keeper: keeper, Expires: time.Now().Add(time.Minute),
+	}
+	h.catalogPlan = plan
+	return jsonResponse(http.StatusOK, map[string]any{
+		"token": plan.Token, "size": target.Size, "path": file.path, "library": target.LibraryName,
+		"last_version": keeper.ID == "", "keep_path": keeper.ResolvedPath, "keep_library": keeper.LibraryName,
+	})
 }
 
 func sameReviewedVersion(current, reviewed Version) bool {

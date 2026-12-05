@@ -59,16 +59,42 @@ func(h *Handler) deletion(ctx context.Context,req *pluginv1.HandleHTTPRequest,co
  return h.removeVersion(tf,keeper,group.Type),nil
 }
 
-// The caller holds h.mu to serialize changes from the analysis and catalog.
-func(h *Handler) removeVersion(tf,keeper *heldFile,itemType string)*pluginv1.HandleHTTPResponse{
- spaceReleased:=tf.releasedSpaceEstimate()
- if err:=safeRemove(tf,keeper);err!=nil{return failure(409,err)}
- removedDirectories:=[]string{}
- if itemType=="episode"{removedDirectories=cleanupEmptyParents(tf)}
- deletedAt:=time.Now().UTC().Format(time.RFC3339)
- // Mark every occurrence of this physical path without invalidating other groups.
- for gi:=range h.scan.Groups{for vi:=range h.scan.Groups[gi].Versions{
-  v:=&h.scan.Groups[gi].Versions[vi];if v.Path==tf.source||v.ResolvedPath==tf.path{v.Deleted=true;v.Ready=false;v.SpaceReleased=spaceReleased;v.DeletedAt=deletedAt;v.KeptPath=keeper.path;v.RemovedDirectories=removedDirectories}
- }}
- return jsonResponse(200,map[string]any{"deleted":true,"space_released":spaceReleased,"path":tf.path,"removed_directories":removedDirectories,"message":"File deleted. Silo will reflect the change after its next library scan."})
+// The caller holds h.mu. Only the confirmed single-version catalog flow may
+// call this with no keeper.
+func (h *Handler) removeVersion(target, keeper *heldFile, itemType string) *pluginv1.HandleHTTPResponse {
+	spaceReleased := target.releasedSpaceEstimate()
+	var err error
+	var keptPath string
+	if keeper != nil {
+		keptPath = keeper.path
+		err = safeRemove(target, keeper)
+	} else {
+		err = target.unlink()
+	}
+	if err != nil {
+		return failure(409, err)
+	}
+	removedDirectories := []string{}
+	if itemType == "episode" {
+		removedDirectories = cleanupEmptyParents(target)
+	}
+	deletedAt := time.Now().UTC().Format(time.RFC3339)
+	for gi := range h.scan.Groups {
+		for vi := range h.scan.Groups[gi].Versions {
+			v := &h.scan.Groups[gi].Versions[vi]
+			if v.Path == target.source || v.ResolvedPath == target.path {
+				v.Deleted = true
+				v.Ready = false
+				v.SpaceReleased = spaceReleased
+				v.DeletedAt = deletedAt
+				v.KeptPath = keptPath
+				v.RemovedDirectories = removedDirectories
+			}
+		}
+	}
+	return jsonResponse(200, map[string]any{
+		"deleted": true, "space_released": spaceReleased, "path": target.path,
+		"removed_directories": removedDirectories,
+		"message": "File deleted. Silo will reflect the change after its next library scan.",
+	})
 }

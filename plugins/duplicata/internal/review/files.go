@@ -69,9 +69,17 @@ func safeRemove(target,survivor *heldFile)error{
  if err!=nil{return err}
  if same{return errors.New("Both entries refer to the same path")}
  if err:=survivor.check();err!=nil{return errors.New("The retained copy has changed or is missing")}
- if err:=target.check();err!=nil{return err}
- if err:=target.writable();err!=nil{return err}
- return unix.Unlinkat(target.parent,target.name,0)
+ return target.unlink()
+}
+
+func (f *heldFile) unlink() error {
+	if err := f.check(); err != nil {
+		return err
+	}
+	if err := f.writable(); err != nil {
+		return err
+	}
+	return unix.Unlinkat(f.parent, f.name, 0)
 }
 // Bind mounts can expose the same directory entry under different paths.
 // Separate hardlink entries are still eligible.

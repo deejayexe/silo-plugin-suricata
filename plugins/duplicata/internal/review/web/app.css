@@ -26,3 +26,4 @@
 #catalog-title{overflow-wrap:anywhere}
 #catalog-versions .catalog-library{color:var(--text);font-weight:600}
 @media(max-width:700px){.view-tabs{gap:7px}.view-tabs button{padding-inline:11px}}
+#last-version-warning{border-left:3px solid var(--accent);padding:10px 12px;color:var(--text);font-weight:600;background:var(--bg)}

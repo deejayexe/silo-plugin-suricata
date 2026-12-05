@@ -7,12 +7,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
 )
 
-func newCatalogFixture(t *testing.T, alias, multipart bool) (*Handler, []string) {
+func newCatalogFixture(t *testing.T, alias, multipart bool) (*Handler, []string, *atomic.Int32) {
 	t.Helper()
 	root := t.TempDir()
 	paths := []string{
@@ -47,6 +48,8 @@ func newCatalogFixture(t *testing.T, alias, multipart bool) (*Handler, []string)
 	if multipart {
 		versions[0].MultiEnd = 2
 	}
+	var versionCount atomic.Int32
+	versionCount.Store(int32(len(versions)))
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		var result any
@@ -86,11 +89,11 @@ func newCatalogFixture(t *testing.T, alias, multipart bool) (*Handler, []string)
 			if q.Has("library_id") {
 				t.Error("version lookup is scoped to one library", q)
 			}
-			rows := versions
+			count := int(versionCount.Load())
 			if r.URL.Path == "/api/v2/catalog/items/episode/versions" {
-				rows = versions[:2]
+				count = min(count, 2)
 			}
-			result = map[string]any{"items": rows}
+			result = map[string]any{"items": versions[:count]}
 		case "/api/v2/admin/items/film/files", "/api/v2/admin/items/show/files":
 			result = map[string]any{"items": files}
 		case "/api/v2/user/libraries":
@@ -119,7 +122,7 @@ func newCatalogFixture(t *testing.T, alias, multipart bool) (*Handler, []string)
 		t.Fatal(err)
 	}
 	h.client.interval = 0
-	return h, paths
+	return h, paths, &versionCount
 }
 
 func decodeCatalogResponse[T any](t *testing.T, response *pluginv1.HandleHTTPResponse) T {
@@ -135,7 +138,7 @@ func decodeCatalogResponse[T any](t *testing.T, response *pluginv1.HandleHTTPRes
 }
 
 func TestCatalogBrowseAndDeleteAcrossLibraries(t *testing.T) {
-	h, paths := newCatalogFixture(t, false, false)
+	h, paths, _ := newCatalogFixture(t, false, false)
 	titles := decodeCatalogResponse[page[Item]](t, historyRequest(h, "GET", "/catalog", map[string]any{"type": "movie", "q": "Film"}, nil))
 	if len(titles.Items) != 1 || titles.Items[0].ID != "film" || titles.Page.NextCursor != "more" {
 		t.Fatal(titles)
@@ -187,7 +190,7 @@ func TestCatalogBrowseAndDeleteAcrossLibraries(t *testing.T) {
 }
 
 func TestCatalogEpisodeListsOnlyItsOwnVersions(t *testing.T) {
-	h, _ := newCatalogFixture(t, false, false)
+	h, _, _ := newCatalogFixture(t, false, false)
 	shows := decodeCatalogResponse[page[Item]](t, historyRequest(h, "GET", "/catalog", map[string]any{"type": "series"}, nil))
 	if len(shows.Items) != 1 || shows.Items[0].ID != "show" {
 		t.Fatal(shows)
@@ -213,9 +216,9 @@ func TestCatalogEpisodeListsOnlyItsOwnVersions(t *testing.T) {
 }
 
 func TestCatalogDeletionRechecksExactPairAndProtectsLastCopy(t *testing.T) {
-	for _, scenario := range []string{"keeper removed", "target replaced", "same path", "last copy", "multi-episode", "outside roots", "disabled"} {
+	for _, scenario := range []string{"keeper removed", "target replaced", "same path", "missing catalog copies", "multi-episode", "outside roots", "disabled"} {
 		t.Run(scenario, func(t *testing.T) {
-			h, paths := newCatalogFixture(t, scenario == "same path", scenario == "multi-episode")
+			h, paths, _ := newCatalogFixture(t, scenario == "same path", scenario == "multi-episode")
 			body := map[string]string{"csrf": h.csrf, "content_id": "film", "file_id": "remux"}
 			route := "/catalog/delete/preview"
 			want := http.StatusConflict
@@ -225,7 +228,7 @@ func TestCatalogDeletionRechecksExactPairAndProtectsLastCopy(t *testing.T) {
 				want = http.StatusForbidden
 			case "outside roots":
 				h.cfg.MediaRoots = filepath.Dir(paths[1])
-			case "last copy":
+			case "missing catalog copies":
 				for _, path := range paths[1:] {
 					if err := os.Remove(path); err != nil {
 						t.Fatal(err)
@@ -254,6 +257,85 @@ func TestCatalogDeletionRechecksExactPairAndProtectsLastCopy(t *testing.T) {
 			}
 			if _, err := os.Stat(paths[0]); err != nil {
 				t.Fatal("target removed by a rejected request", err)
+			}
+		})
+	}
+}
+
+func TestCatalogDeletingOnlyVersionRequiresExplicitConfirmation(t *testing.T) {
+	for _, scenario := range []struct {
+		name      string
+		item      string
+		newCopy   bool
+		multipart bool
+	}{
+		{name: "movie", item: "film"},
+		{name: "episode", item: "episode"},
+		{name: "another version appeared", item: "film", newCopy: true},
+		{name: "only version spans episodes", item: "episode", multipart: true},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			h, paths, versionCount := newCatalogFixture(t, false, scenario.multipart)
+			versionCount.Store(1)
+			body := map[string]string{"csrf": h.csrf, "content_id": scenario.item, "file_id": "remux"}
+			preview := historyRequest(h, "POST", "/catalog/delete/preview", nil, body)
+			if scenario.multipart {
+				if preview.StatusCode != http.StatusConflict {
+					t.Fatalf("multi-episode file accepted: %s", preview.Body)
+				}
+				return
+			}
+			plan := decodeCatalogResponse[struct {
+				Token       string `json:"token"`
+				KeepPath    string `json:"keep_path"`
+				LastVersion bool   `json:"last_version"`
+			}](t, preview)
+			if !plan.LastVersion || plan.KeepPath != "" || plan.Token == "" {
+				t.Fatal(plan)
+			}
+
+			body["token"] = plan.Token
+			if res := historyRequest(h, "POST", "/catalog/delete/confirm", nil, body); res.StatusCode != http.StatusConflict {
+				t.Fatalf("deleted without acknowledging only version: %s", res.Body)
+			}
+			if _, err := os.Stat(paths[0]); err != nil {
+				t.Fatalf("preview or rejected confirmation changed the file: %v", err)
+			}
+			if scenario.newCopy {
+				versionCount.Store(2)
+			}
+			payload, err := json.Marshal(map[string]any{
+				"csrf": h.csrf, "content_id": scenario.item, "file_id": "remux",
+				"token": plan.Token, "last_version": true,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := &pluginv1.HandleHTTPRequest{
+				Method: "POST", Path: "/catalog/delete/confirm", Body: payload,
+				Headers: map[string]string{"X-Silo-User-Role": "admin", "X-Silo-User-Id": "admin", "Content-Type": "application/json"},
+			}
+			response, err := h.Handle(context.Background(), req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if scenario.newCopy {
+				if response.StatusCode != http.StatusConflict {
+					t.Fatalf("deletion with outdated warning accepted: %s", response.Body)
+				}
+				if _, err := os.Stat(paths[0]); err != nil {
+					t.Fatal("target removed after versions changed", err)
+				}
+				return
+			}
+			decodeCatalogResponse[map[string]any](t, response)
+			if _, err := os.Stat(paths[0]); !os.IsNotExist(err) {
+				t.Fatalf("reviewed version was not removed: %v", err)
+			}
+			for _, path := range paths[1:] {
+				if _, err := os.Stat(path); err != nil {
+					t.Fatalf("another file was removed: %v", err)
+				}
 			}
 		})
 	}

@@ -57,6 +57,7 @@ function render(groups) {
   for (const group of groups) container.append(versionGroup(group));
 }
 function versionGroup(group, catalogView=false, deletionEnabled=false) {
+  const onlyVersion=catalogView&&group.versions.length===1;
   const card=node('article',undefined,'group');
   const heading=node('div',undefined,'group-heading');
   if (!catalogView) {
@@ -93,8 +94,11 @@ function versionGroup(group, catalogView=false, deletionEnabled=false) {
     else if (catalogView ? deletionEnabled : !state.historical && !state.readOnly && state.status==='complete') {
       const hasKeeper=group.versions.some(x=>!x.deleted&&x.can_delete&&x.resolved_path!==v.resolved_path);
       const button=node('button','Review deletion');
-      button.disabled=!v.can_delete||!!v.write_blocked||!hasKeeper;
-      if (catalogView && v.can_delete && !hasKeeper) action.append(node('small','Another verified copy must remain'));
+      button.disabled=!v.can_delete||!!v.write_blocked||(!onlyVersion&&!hasKeeper);
+      if (catalogView && v.can_delete) {
+        if (onlyVersion) action.append(node('small','Only version in the catalog'));
+        else if (!hasKeeper) action.append(node('small','Another verified copy must remain'));
+      }
       const request=catalogView
         ? {content_id:group.content_id,file_id:v.file_id}
         : {scan_id:state.id,group_id:group.id,file_id:v.file_id};
@@ -112,9 +116,16 @@ function versionGroup(group, catalogView=false, deletionEnabled=false) {
 async function reviewDeletion(request, catalogView) {
   const route=catalogView?'catalog/delete':'delete';
   const preview=await api(route+'/preview',request);
+  const onlyVersion=catalogView&&preview.last_version===true;
+  if (onlyVersion) request={...request,last_version:true};
   state.plan={request:{...request,token:preview.token},route,catalogView};
   $('delete-path').textContent=[preview.library,preview.path,gib(preview.size)].filter(Boolean).join(' · ');
   $('keep-path').textContent=[preview.keep_library,preview.keep_path].filter(Boolean).join(' · ');
+  $('retained-file').hidden=onlyVersion;
+  $('last-version-warning').hidden=!onlyVersion;
+  $('confirm-delete').textContent=onlyVersion?'Delete only version':'Delete file';
+  if (onlyVersion) $('delete-dialog').setAttribute('aria-describedby','last-version-warning');
+  else $('delete-dialog').removeAttribute('aria-describedby');
   $('delete-error').textContent='';
   $('delete-dialog').showModal();
 }

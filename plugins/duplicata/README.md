@@ -30,9 +30,9 @@ Open **Catalog**, choose **Movies** or **Series**, and search by title. For a se
 
 Deletion is disabled by default. To enable it, configure **Authorized folders** using real, absolute paths inside the Silo container, enable **File deletion** and allow write access to the media mount.
 
-Choose **Review deletion**, check the file to remove and the copy to retain, then confirm with **Delete file**. From **Catalog**, the retained copy can be in another library and the check runs for the selected title or episode. From **Analysis**, start with a complete library scan.
+Choose **Review deletion** and check the file to remove. When several versions are listed, check the copy to retain, then confirm with **Delete file**. In **Catalog**, the retained copy can be in another library. If Silo lists only one version for the selected movie or episode, read the warning and confirm with **Delete only version**. In **Analysis**, start with a complete library scan and retain a verified copy.
 
-Deletion is permanent. Both paths are rechecked on confirmation. The last verified copy, multipart files and files spanning multiple episodes are protected. Silo reflects the change after its next library scan. Released space is an estimate because hardlinks can retain the data.
+Deletion is permanent. The plugin rechecks the selected file and any retained copy on confirmation. Multipart files and files spanning multiple episodes are protected. Silo reflects the change after its next library scan. Released space is an estimate because hardlinks can retain the data.
 
 ## History
 
