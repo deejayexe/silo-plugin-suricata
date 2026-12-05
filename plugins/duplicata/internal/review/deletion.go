@@ -41,9 +41,7 @@ func(h *Handler) deletion(ctx context.Context,req *pluginv1.HandleHTTPRequest,co
   found:=false
   for _,live:=range versions{if live.ID==v.ID&&live.Size==v.Size&&live.Parts<=1&&live.MultiEnd==0&&(live.Kind==""||live.Kind=="single"){found=true}}
   if !found{return nil,errors.New("The Silo version has changed")}
-  f,e:=holdFile(v.Path,h.cfg.MediaRoots);if e!=nil{return nil,e}
-  if f.stamp!=v.Snapshot||f.path!=v.ResolvedPath{f.close();return nil,errors.New("The file has changed since the scan")}
-  return f,nil
+  return openReviewedFile(*v,h.cfg.MediaRoots)
  }
  tf,err:=verify(target);if err!=nil{return failure(409,err),nil};defer tf.close()
  if err=tf.writable();err!=nil{return failure(409,err),nil}
@@ -51,20 +49,26 @@ func(h *Handler) deletion(ctx context.Context,req *pluginv1.HandleHTTPRequest,co
  for i:=range group.Versions{
   v:=&group.Versions[i]
   if v.ID==target.ID||v.Deleted||!v.Ready{continue}
-  f,e:=verify(v);if e==nil{if f.path==tf.path{f.close();continue};keeper=f;keepPath=f.path;break}
+  f,e:=verify(v);if e==nil{same,e:=sameFileEntry(tf,f);if e!=nil||same{f.close();continue};keeper=f;keepPath=f.path;break}
  }
  if keeper==nil{return failure(409,errors.New("Another verified file path must remain; the last copy cannot be deleted")),nil};defer keeper.close()
  if !commit{
   h.pending=deletePlan{token(),header(req,"X-Silo-User-Id"),in.Scan,in.Group,in.File,time.Now().Add(60*time.Second)}
   return jsonResponse(200,map[string]any{"token":h.pending.Token,"path":tf.path,"library_path":target.Path,"keep_path":keepPath,"size":target.Size}),nil
  }
+ return h.removeVersion(tf,keeper,group.Type),nil
+}
+
+// The caller holds h.mu to serialize changes from the analysis and catalog.
+func(h *Handler) removeVersion(tf,keeper *heldFile,itemType string)*pluginv1.HandleHTTPResponse{
  spaceReleased:=tf.releasedSpaceEstimate()
- if err=safeRemove(tf,keeper);err!=nil{return failure(409,err),nil}
+ if err:=safeRemove(tf,keeper);err!=nil{return failure(409,err)}
  removedDirectories:=[]string{}
- if group.Type=="episode"{removedDirectories=cleanupEmptyParents(tf)}
+ if itemType=="episode"{removedDirectories=cleanupEmptyParents(tf)}
+ deletedAt:=time.Now().UTC().Format(time.RFC3339)
  // Mark every occurrence of this physical path without invalidating other groups.
  for gi:=range h.scan.Groups{for vi:=range h.scan.Groups[gi].Versions{
-  v:=&h.scan.Groups[gi].Versions[vi];if v.Path==target.Path||v.ResolvedPath==tf.path{v.Deleted=true;v.Ready=false;v.SpaceReleased=spaceReleased;v.DeletedAt=time.Now().UTC().Format(time.RFC3339);v.KeptPath=keepPath;v.RemovedDirectories=removedDirectories}
+  v:=&h.scan.Groups[gi].Versions[vi];if v.Path==tf.source||v.ResolvedPath==tf.path{v.Deleted=true;v.Ready=false;v.SpaceReleased=spaceReleased;v.DeletedAt=deletedAt;v.KeptPath=keeper.path;v.RemovedDirectories=removedDirectories}
  }}
- return jsonResponse(200,map[string]any{"deleted":true,"space_released":spaceReleased,"path":tf.path,"removed_directories":removedDirectories,"message":"File deleted. Silo will reflect the change after its next library scan."}),nil
+ return jsonResponse(200,map[string]any{"deleted":true,"space_released":spaceReleased,"path":tf.path,"removed_directories":removedDirectories,"message":"File deleted. Silo will reflect the change after its next library scan."})
 }

@@ -65,11 +65,23 @@ func (f *heldFile) writable()error{
  return nil
 }
 func safeRemove(target,survivor *heldFile)error{
- if target.path==survivor.path{return errors.New("Both entries refer to the same path")}
+ same,err:=sameFileEntry(target,survivor)
+ if err!=nil{return err}
+ if same{return errors.New("Both entries refer to the same path")}
  if err:=survivor.check();err!=nil{return errors.New("The retained copy has changed or is missing")}
  if err:=target.check();err!=nil{return err}
  if err:=target.writable();err!=nil{return err}
  return unix.Unlinkat(target.parent,target.name,0)
+}
+// Bind mounts can expose the same directory entry under different paths.
+// Separate hardlink entries are still eligible.
+func sameFileEntry(a,b *heldFile)(bool,error){
+ if a.path==b.path{return true,nil}
+ if a.name!=b.name{return false,nil}
+ var aDir,bDir unix.Stat_t
+ if err:=unix.Fstat(a.parent,&aDir);err!=nil{return false,err}
+ if err:=unix.Fstat(b.parent,&bDir);err!=nil{return false,err}
+ return aDir.Dev==bDir.Dev&&aDir.Ino==bDir.Ino,nil
 }
 // Remove empty episode directories only. rmdir never removes remaining content.
 func cleanupEmptyParents(f *heldFile)[]string{
@@ -88,15 +100,18 @@ func cleanupEmptyParents(f *heldFile)[]string{
 }
 func captureFiles(groups []Group,roots string){
  for gi:=range groups{for vi:=range groups[gi].Versions{
-  v:=&groups[gi].Versions[vi]
-  v.Ready=false;v.Blocked="";v.WriteBlocked=""
-  if v.Deleted{continue}
-  if v.Parts>1||v.MultiEnd>0||(v.Kind!=""&&v.Kind!="single"){v.Blocked="Multipart or multi-episode content";continue}
-  f,err:=holdFile(v.Path,roots)
-  if err!=nil{v.Blocked=err.Error();continue}
-  if f.stamp.Size!=v.Size{v.Blocked="File size does not match Silo";f.close();continue}
-  v.ResolvedPath=f.path
-  if err=f.writable();err!=nil{v.WriteBlocked=err.Error()}
-  v.Snapshot=f.stamp;v.Ready=true;f.close()
+  captureFile(&groups[gi].Versions[vi],roots)
  }}
+}
+func captureFile(v *Version,roots string){
+ v.Ready=false;v.Blocked="";v.WriteBlocked=""
+ if v.Deleted{return}
+ if v.Parts>1||v.MultiEnd>0||(v.Kind!=""&&v.Kind!="single"){v.Blocked="Multipart or multi-episode content";return}
+ f,err:=holdFile(v.Path,roots)
+ if err!=nil{v.Blocked=err.Error();return}
+ defer f.close()
+ if f.stamp.Size!=v.Size{v.Blocked="File size does not match Silo";return}
+ v.ResolvedPath=f.path
+ if err=f.writable();err!=nil{v.WriteBlocked=err.Error()}
+ v.Snapshot=f.stamp;v.Ready=true
 }

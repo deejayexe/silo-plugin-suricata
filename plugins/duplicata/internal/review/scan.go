@@ -33,6 +33,9 @@ type Version struct {
  RemovedDirectories []string `json:"removed_directories,omitempty"`
  Blocked string `json:"blocked,omitempty"`
  ID string `json:"file_id"`
+ LibraryID string `json:"library_id,omitempty"`
+ LibraryName string `json:"library_name,omitempty"`
+ Name string `json:"file_name,omitempty"`
  Path string `json:"file_path"`
  Size int64 `json:"file_size"`
  Codec string `json:"codec_video"`

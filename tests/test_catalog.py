@@ -43,7 +43,8 @@ class CatalogTests(unittest.TestCase):
                         self.assertEqual(packaged["supported_platforms"], [dict(os=osname, arch=arch)])
                         self.assertTrue(z.getinfo("plugin").external_attr >> 16 & 0o111)
                 if manifest["plugin_id"] == "community.duplicata-versions":
-                    self.assertEqual(manifest["version"], "0.1.2-dev.123.1")
+                    source_version = (ROOT / "plugins/duplicata/VERSION").read_text().strip()
+                    self.assertEqual(manifest["version"], f"{source_version}-dev.123.1")
 
     def test_missing_binary_prevents_catalog_publication(self):
         with tempfile.TemporaryDirectory() as tmp:

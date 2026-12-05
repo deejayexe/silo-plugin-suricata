@@ -1,11 +1,36 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Duplicata Versions</title><link rel="stylesheet" href="./assets/app.css"></head>
 <body><main>
-<header><div><a class="admin-link" href="/admin" target="_top">← Silo admin</a><div class="brand"><img src="./assets/logo.png" alt="Duplicata" width="88" height="88"><h1>Duplicata Versions</h1></div><p class="intro">Version management for your Silo libraries. Review and remove duplicate items. <span>Choose what to keep. File deletion is optional and permanent; another verified file path must remain.</span></p></div></header>
+<header><div><a class="admin-link" href="/admin" target="_top">← Silo admin</a><div class="brand"><img src="./assets/logo.png" alt="Duplicata" width="88" height="88"><h1>Duplicata Versions</h1></div><p class="intro">Find and compare versions across your Silo libraries, or scan a library for duplicates.</p></div></header>
 <section class="connection-strip" aria-label="Silo connection"><span class="connection-heading" role="status"><span id="connection-icon" class="connection-icon" data-state="connecting" aria-hidden="true"></span><strong id="connection-state">Connecting…</strong></span><span id="connection" role="status"></span><span id="mode">Deletion disabled</span><span class="file-check">Files verified before deletion</span></section>
-<nav class="view-tabs" aria-label="Analysis views"><button id="analysis-tab" aria-pressed="true">Analysis</button><button id="history-tab" aria-pressed="false">History</button></nav>
+<nav class="view-tabs" aria-label="Duplicata views"><button id="analysis-tab" aria-pressed="true">Analysis</button><button id="catalog-tab" aria-pressed="false">Catalog</button><button id="history-tab" aria-pressed="false">History</button></nav>
 <p id="error" class="error" role="alert"></p><p id="operation-message" class="success" role="status"></p>
 <section id="history-panel" hidden><h2>Analysis history</h2><p>Memory only: up to 10 previous analyses within a 64 MiB serialized-data budget. Older entries are removed automatically; analyses exceeding this budget cannot be archived. Use Continue review to reopen an analysis without repeating the scan. Deletion requires a complete analysis and fresh file checks. Restarting Silo or the plugin clears history.</p><div id="history-list"></div></section>
+<section id="catalog-panel" hidden aria-label="Catalog">
+  <div id="catalog-browse">
+    <div class="view-tabs" role="group" aria-label="Media type">
+      <button id="catalog-movies" type="button" aria-pressed="true">Movies</button>
+      <button id="catalog-series" type="button" aria-pressed="false">Series</button>
+    </div>
+    <form id="catalog-search" class="controls" role="search">
+      <label>Title<input id="catalog-query" type="search" maxlength="100" placeholder="Search movies"></label>
+      <button type="submit" class="primary">Search</button>
+    </form>
+    <div id="catalog-titles" class="catalog-titles" aria-label="Titles"></div>
+    <nav id="catalog-pages" class="pages" aria-label="Catalog pages" hidden>
+      <button id="catalog-prev">Previous</button><span id="catalog-page" role="status"></span><button id="catalog-next">Next</button>
+    </nav>
+  </div>
+  <div id="catalog-detail" hidden>
+    <button id="catalog-back">← Back to titles</button>
+    <h2 id="catalog-title" tabindex="-1"></h2>
+    <div id="catalog-episodes" class="controls" hidden>
+      <label>Season<select id="catalog-season"></select></label>
+      <label>Episode<select id="catalog-episode"></select></label>
+    </div>
+    <div id="catalog-versions"></div>
+  </div>
+</section>
 <section id="analysis-panel">
 <section class="controls"><label>Library<select id="library"><option value="">Checking connection…</option></select></label><button id="start" class="primary" disabled>Scan</button><button id="cancel" disabled>Stop</button></section>
 

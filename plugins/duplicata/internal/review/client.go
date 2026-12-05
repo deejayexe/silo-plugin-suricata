@@ -128,11 +128,16 @@ func(c *Client) Items(ctx context.Context,library,kind string)([]Item,error){
  return collection[Item](ctx,c,"/catalog",url.Values{"library_id":{library},"type":{kind},"limit":{"200"}})
 }
 func(c *Client) Versions(ctx context.Context,id,library string)([]Version,error){
- return collection[Version](ctx,c,"/catalog/items/"+url.PathEscape(id)+"/versions",url.Values{"library_id":{library}})
+ q:=url.Values{}
+ if library!=""{q.Set("library_id",library)}
+ return collection[Version](ctx,c,"/catalog/items/"+url.PathEscape(id)+"/versions",q)
 }
 type member struct{ID string `json:"id"`;Library string `json:"library_id"`;Path string `json:"file_path"`}
+func(c *Client) itemFiles(ctx context.Context,id string)([]member,error){
+ return collection[member](ctx,c,"/admin/items/"+url.PathEscape(id)+"/files",url.Values{"limit":{"200"}})
+}
 func(c *Client) Membership(ctx context.Context,id,library string)(map[string]string,error){
- rows,err:=collection[member](ctx,c,"/admin/items/"+url.PathEscape(id)+"/files",url.Values{"limit":{"200"}})
+ rows,err:=c.itemFiles(ctx,id)
 	if err != nil {
 		var status *siloHTTPError
 		if !errors.As(err, &status) || status.Status != http.StatusNotFound {
@@ -149,7 +154,7 @@ func(c *Client) Membership(ctx context.Context,id,library string)(map[string]str
 		if item.Type != "episode" || item.SeriesID == "" {
 			return nil, status
 		}
-		rows, err = collection[member](ctx, c, "/admin/items/"+url.PathEscape(item.SeriesID)+"/files", url.Values{"limit": {"200"}})
+		rows, err = c.itemFiles(ctx,item.SeriesID)
 		if err != nil {
 			return nil, err
 		}

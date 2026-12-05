@@ -30,6 +30,8 @@ type Handler struct {
  scan Scan
  cancel context.CancelFunc
  pending deletePlan
+ catalogPlan catalogDeletePlan
+ configRevision uint64
  history []historyEntry
  csrf string
 }
@@ -43,6 +45,8 @@ func(h *Handler) Configure(cfg Config){
  if h.cancel!=nil {h.cancel();h.cancel=nil}
  h.archiveScanLocked()
  h.pending=deletePlan{}
+ h.catalogPlan=catalogDeletePlan{}
+ h.configRevision++
  h.cfg=cfg;h.client=nil;h.scan=Scan{Status:"idle",Groups:[]Group{},Errors:[]string{}}
 }
 func(h *Handler) connect(ctx context.Context)(*Client,error){return h.connection(ctx,false)}
@@ -134,6 +138,10 @@ func(h *Handler) Handle(ctx context.Context,req *pluginv1.HandleHTTPRequest)(*pl
   return jsonResponse(200,map[string]any{"items":libraries,"profile_id":client.profile,"profile_name":client.profileName,"read_only":!enabled,"delete_enabled":enabled}),nil
  case method=="POST"&&(path=="/delete/preview"||path=="/delete/confirm"):
   return h.deletion(ctx,req,path=="/delete/confirm")
+ case method=="GET"&&path=="/catalog":
+  return h.browseCatalog(ctx,req),nil
+ case method=="POST"&&(path=="/catalog/delete/preview"||path=="/catalog/delete/confirm"):
+  return h.catalogDeletion(ctx,req,path=="/catalog/delete/confirm"),nil
  case method=="GET"&&path=="/poster":
   return h.poster(ctx,req)
  case method=="POST"&&path=="/scan":

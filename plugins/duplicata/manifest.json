@@ -1,6 +1,6 @@
 {
   "plugin_id": "community.duplicata-versions",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "silo_api_version": "v1",
   "supported_platforms": [
     {
@@ -17,7 +17,7 @@
       "type": "http_routes.v1",
       "id": "review",
       "display_name": "Duplicata Versions",
-      "description": "Review and manage versions within a Silo library."
+      "description": "Review versions across Silo libraries and scan individual libraries for duplicates."
     }
   ],
   "global_config_schema": [
@@ -209,14 +209,32 @@
       "method": "POST",
       "path": "/history/restore",
       "access": "admin"
+    },
+    {
+      "id": "catalog",
+      "method": "GET",
+      "path": "/catalog",
+      "access": "admin"
+    },
+    {
+      "id": "catalog-delete-preview",
+      "method": "POST",
+      "path": "/catalog/delete/preview",
+      "access": "admin"
+    },
+    {
+      "id": "catalog-delete-confirm",
+      "method": "POST",
+      "path": "/catalog/delete/confirm",
+      "access": "admin"
     }
   ],
   "category": "tools",
   "presentation": {
     "display_name": "Duplicata Versions",
-    "summary": "Version management for your Silo libraries. Review and remove duplicate items.",
-    "description_markdown": "Compare movie and episode versions by path, size, codecs, duration and edition. Optional manual deletion retains another verified path. Hardlinks are supported. No direct database access. Includes resumable in-memory analysis history and responsive mobile version cards. Shows estimated released space per deleted file and per analysis, including history.",
-    "setup_markdown": "1. Save an administrator API key.\n2. Open Duplicata Versions, check the connection and scan a library.\n3. To delete files, configure authorized real folders, enable deletion and allow write access in the Silo container. Scan again after changing settings.\n4. Review the resolved path and retained copy before confirming. Deletion is permanent. Silo updates its catalog on its next library scan.\n\nResults are held in memory. Use at your own risk; you are responsible for accidental deletion and misuse.",
+    "summary": "Find and compare versions across your Silo libraries, or scan a library for duplicates.",
+    "description_markdown": "Search movies and series across libraries and see each file with its library, resolution, codecs, size and edition. Scan a library to find duplicates. Optional manual deletion retains another verified path. Includes in-memory analysis history and estimated space released.",
+    "setup_markdown": "1. Save an administrator API key.\n2. Open Duplicata Versions. Use Catalog to find a movie or episode, or Analysis to scan a library.\n3. To delete files, configure authorized real folders, enable deletion and allow write access in the Silo container. Rescan after changing settings if you use Analysis.\n4. Review the resolved path and retained copy before confirming. Deletion is permanent. Silo updates its catalog on its next library scan.",
     "publisher_name": "deejayexe",
     "license_spdx": "MIT",
     "homepage_url": "https://github.com/deejayexe/silo-plugin-suricata/tree/main/plugins/duplicata",

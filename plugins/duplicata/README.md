@@ -20,13 +20,19 @@ For manual installation, download the Linux binary for your architecture from [R
 
 1. Save a dedicated administrator API key configured in Silo for **100 requests/s, 6000/min and burst 100**.
 2. Leave the server URL and profile blank to use Silo's internal address and the account's primary profile.
-3. Select a library, run a scan and review its duplicate versions.
+3. Use **Catalog** to search across the libraries available to that profile, or use **Analysis** to scan a selected library for duplicates.
+
+## Find versions
+
+Open **Catalog**, choose **Movies** or **Series**, and search by title. For a series, choose a season and episode. The version list shows each file's library, resolution, codecs, size and edition.
 
 ## Delete files
 
 Deletion is disabled by default. To enable it, configure **Authorized folders** using real, absolute paths inside the Silo container, enable **File deletion** and allow write access to the media mount.
 
-Choose **Review deletion**, check the file to remove and the copy to retain, then confirm with **Delete file**. Deletion is permanent. The plugin rechecks both files and requires another verified file path to remain. Released space is shown as an estimate; hardlinks may retain the data.
+Choose **Review deletion**, check the file to remove and the copy to retain, then confirm with **Delete file**. From **Catalog**, the retained copy can be in another library and the check runs for the selected title or episode. From **Analysis**, start with a complete library scan.
+
+Deletion is permanent. Both paths are rechecked on confirmation. The last verified copy, multipart files and files spanning multiple episodes are protected. Silo reflects the change after its next library scan. Released space is an estimate because hardlinks can retain the data.
 
 ## History
 

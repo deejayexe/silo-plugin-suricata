@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const state = {csrf: '', status: 'idle', id: '', offset: 0, total: 0, busy: false, readOnly: true, plan: null, activeId: '', activeStatus: 'idle', selectedId: '', historical: false, view: 'analysis'};
+const catalog = {kind:'movie', query:'', loaded:false, cursor:'', previous:[], next:'', series:''};
 const labels = {idle:'No scan',running:'Scanning',complete:'Complete',partial:'Incomplete',cancelled:'Stopped',failed:'Failed'};
 const theme = new URLSearchParams(location.search).get('theme');
 if (theme === 'light') document.documentElement.dataset.theme = 'light';
@@ -23,6 +24,14 @@ function buttons() {
   $('clear').disabled = state.busy || running || state.historical;
   $('previous').disabled = state.busy || state.offset === 0;
   $('next').disabled = state.busy || state.offset + 20 >= state.total;
+  for (const id of ['catalog-query','catalog-movies','catalog-series','catalog-back','catalog-tab']) {
+    $(id).disabled=state.busy;
+  }
+  $('catalog-search').querySelector('button').disabled=state.busy;
+  $('catalog-prev').disabled=state.busy||!catalog.previous.length;
+  $('catalog-next').disabled=state.busy||!catalog.next;
+  $('catalog-season').disabled=state.busy||!$('catalog-season').options.length;
+  $('catalog-episode').disabled=state.busy||$('catalog-episode').options.length<2;
 }
 async function act(fn) {
   state.busy = true; $('error').textContent = ''; $('operation-message').textContent=''; buttons();
@@ -45,52 +54,69 @@ function render(groups) {
     container.append(node('p', state.status==='complete' ? 'No duplicate groups found in this library.' : 'Results appear when the scan finishes or stops.', 'empty'));
     return;
   }
-  for (const group of groups) {
-    const card=node('article',undefined,'group');
-    const heading=node('div',undefined,'group-heading');
+  for (const group of groups) container.append(versionGroup(group));
+}
+function versionGroup(group, catalogView=false, deletionEnabled=false) {
+  const card=node('article',undefined,'group');
+  const heading=node('div',undefined,'group-heading');
+  if (!catalogView) {
     const poster=node('img',undefined,'poster');poster.alt='';poster.loading='lazy';poster.src=new URL('./poster?group='+encodeURIComponent(group.id)+'&scan_id='+encodeURIComponent(state.id),location.href);poster.onerror=()=>{poster.replaceWith(node('span','▧','poster placeholder'));};heading.append(poster);
-    heading.append(node('h3', (group.series_title ? group.series_title+' · ' : '') + group.title + (group.year ? ' ('+group.year+')' : '')),
-      node('span',group.versions.length+' versions','badge'));
-    card.append(heading);
-    const wrap=node('div',undefined,'table-scroll'), table=node('table');
-    const head=node('thead'), hr=node('tr');
-    for (const title of ['File / edition','Size','Video','Duration','Audio','Action']) hr.append(node('th',title));
-    head.append(hr); table.append(head);
-    const tbody=node('tbody');
-    for (const v of group.versions) {
-      const row=node('tr'), file=node('td');file.className='file-cell';
-      file.append(node('strong',v.file_path.split('/').pop()),node('span',v.edition_raw || 'Unidentified edition','tag'));
+  }
+  heading.append(node('h3', (group.series_title ? group.series_title+' · ' : '') + group.title + (group.year ? ' ('+group.year+')' : '')),
+    node('span',group.versions.length+' versions','badge'));
+  card.append(heading);
+  const wrap=node('div',undefined,'table-scroll'), table=node('table');
+  const head=node('thead'), hr=node('tr');
+  for (const title of ['File / edition','Size','Video','Duration','Audio','Action']) hr.append(node('th',title));
+  head.append(hr); table.append(head);
+  const tbody=node('tbody');
+  for (const v of group.versions) {
+    const row=node('tr'), file=node('td');file.className='file-cell';
+    file.append(node('strong',v.file_path.split('/').pop() || v.file_name || 'File '+v.file_id));
+    if (v.edition_raw || !catalogView) file.append(node('span',v.edition_raw || 'Unidentified edition','tag'));
+    if (catalogView) file.append(node('small',v.library_name || 'Library unavailable','catalog-library'));
+    if (v.file_path) {
       const paths=node('details',undefined,'file-paths');paths.open=matchMedia('(min-width:851px)').matches;paths.append(node('summary','File paths'),node('small',v.file_path));
       if(v.resolved_path&&v.resolved_path!==v.file_path)paths.append(node('small','Resolved: '+v.resolved_path));
       if(v.kept_path)paths.append(node('small','Retained: '+v.kept_path));
       for(const path of v.removed_directories||[])paths.append(node('small','Removed empty folder: '+path));
       file.append(paths);
-      const video=node('td');video.append(node('span',v.resolution||'—'));
-      const codec=(v.codec_video||'').toLowerCase(),family=codec.includes('av1')?'av1':/hevc|265/.test(codec)?'hevc':/264|avc/.test(codec)?'h264':'other';
-      video.append(node('span',codec.toUpperCase()||'—','codec '+family));
-      row.append(file,node('td',gib(v.file_size)),video,
-        node('td',length(v.duration)),node('td',[(v.audio_tracks||[]).map(a=>a.language?.toUpperCase()).filter(Boolean).join(', '),v.codec_audio?.toUpperCase()].filter(Boolean).join(' · ')||'—'));
-      for(const [index,cell] of [...row.children].entries())cell.dataset.label=['File / edition','Size','Video','Duration','Audio'][index];
-      const action=node('td');action.className='action-cell';action.dataset.label='Action';
-      if(v.deleted){row.classList.add('deleted');action.append(node('span','Deleted'+(v.deleted_at?' · '+new Date(v.deleted_at).toLocaleString():''),'deleted-label'),node('small',spaceText(v.space_released)));}
-      else if(!state.historical&&!state.readOnly&&state.status==='complete'){
-        const button=node('button','Review deletion');button.disabled=!v.can_delete||!!v.write_blocked||!group.versions.some(x=>!x.deleted&&x.can_delete&&x.resolved_path!==v.resolved_path);
-        button.title=v.blocked||v.write_blocked||'Another verified file path must remain';
-        button.onclick=()=>act(async()=>{
-          const request={scan_id:state.id,group_id:group.id,file_id:v.file_id};
-          const preview=await api('delete/preview',request);state.plan={...request,token:preview.token};
-          $('delete-path').textContent=preview.path+' · '+gib(preview.size);$('keep-path').textContent=preview.keep_path;$('delete-error').textContent='';$('delete-dialog').showModal();
-        });action.append(button);
-
-      }else action.append(node('span',state.historical?'History · read only':state.readOnly?'Deletion disabled in settings':'Complete scan required'));
-      if(v.blocked||v.write_blocked)action.append(node('small',v.blocked||v.write_blocked));
-      row.append(action);
-      tbody.append(row);
     }
-    table.append(tbody);wrap.append(table);card.append(wrap);
-    for(const warning of group.warnings||[]) card.append(node('p',warning,'warning'));
-    container.append(card);
+    const video=node('td');video.append(node('span',v.resolution||'—'));
+    const codec=(v.codec_video||'').toLowerCase(),family=codec.includes('av1')?'av1':/hevc|265/.test(codec)?'hevc':/264|avc/.test(codec)?'h264':'other';
+    video.append(node('span',codec.toUpperCase()||'—','codec '+family));
+    row.append(file,node('td',gib(v.file_size)),video,
+      node('td',length(v.duration)),node('td',[(v.audio_tracks||[]).map(a=>a.language?.toUpperCase()).filter(Boolean).join(', '),v.codec_audio?.toUpperCase()].filter(Boolean).join(' · ')||'—'));
+    for(const [index,cell] of [...row.children].entries())cell.dataset.label=['File / edition','Size','Video','Duration','Audio'][index];
+    const action=node('td');action.className='action-cell';action.dataset.label='Action';
+    if(v.deleted){row.classList.add('deleted');action.append(node('span','Deleted'+(v.deleted_at?' · '+new Date(v.deleted_at).toLocaleString():''),'deleted-label'),node('small',spaceText(v.space_released)));}
+    else if (catalogView ? deletionEnabled : !state.historical && !state.readOnly && state.status==='complete') {
+      const hasKeeper=group.versions.some(x=>!x.deleted&&x.can_delete&&x.resolved_path!==v.resolved_path);
+      const button=node('button','Review deletion');
+      button.disabled=!v.can_delete||!!v.write_blocked||!hasKeeper;
+      if (catalogView && v.can_delete && !hasKeeper) action.append(node('small','Another verified copy must remain'));
+      const request=catalogView
+        ? {content_id:group.content_id,file_id:v.file_id}
+        : {scan_id:state.id,group_id:group.id,file_id:v.file_id};
+      button.onclick=()=>act(()=>reviewDeletion(request,catalogView));
+      action.append(button);
+    } else action.append(node('span',catalogView?'Deletion disabled in settings':state.historical?'History · read only':state.readOnly?'Deletion disabled in settings':'Complete scan required'));
+    if(v.blocked||v.write_blocked)action.append(node('small',v.blocked||v.write_blocked));
+    row.append(action);
+    tbody.append(row);
   }
+  table.append(tbody);wrap.append(table);card.append(wrap);
+  for(const warning of group.warnings||[]) card.append(node('p',warning,'warning'));
+  return card;
+}
+async function reviewDeletion(request, catalogView) {
+  const route=catalogView?'catalog/delete':'delete';
+  const preview=await api(route+'/preview',request);
+  state.plan={request:{...request,token:preview.token},route,catalogView};
+  $('delete-path').textContent=[preview.library,preview.path,gib(preview.size)].filter(Boolean).join(' · ');
+  $('keep-path').textContent=[preview.keep_library,preview.keep_path].filter(Boolean).join(' · ');
+  $('delete-error').textContent='';
+  $('delete-dialog').showModal();
 }
 function scrollToResults() {
   // Wait for the newly visible results to be laid out before replacing the
@@ -156,20 +182,42 @@ async function tick() {
 }
 act(async()=>{await poll();await connect();}).finally(()=>setTimeout(tick,1500));
 
-$('dismiss-delete').onclick=()=>{$('delete-dialog').close();state.plan=null;};
+$('dismiss-delete').onclick=()=>$('delete-dialog').close();
+$('delete-dialog').addEventListener('close',()=>{state.plan=null;});
+$('delete-dialog').addEventListener('cancel',event=>{
+  if ($('confirm-delete').disabled && state.plan) event.preventDefault();
+});
 $('confirm-delete').onclick=async()=>{
- if(!state.plan)return;
- $('confirm-delete').disabled=true;$('dismiss-delete').disabled=true;
- try{const result=await api('delete/confirm',state.plan);state.plan=null;$('delete-dialog').close();$('operation-message').textContent=result.message+' '+spaceText(result.space_released)+'.';await results();}
- catch(e){$('delete-error').textContent=e.message;state.plan=null;}
- finally{$('confirm-delete').disabled=false;$('dismiss-delete').disabled=false;}
+  if (!state.plan) return;
+  const {request,route,catalogView}=state.plan;
+  $('confirm-delete').disabled=true;
+  $('dismiss-delete').disabled=true;
+  let result;
+  try {
+    result=await api(route+'/confirm',request);
+    $('delete-dialog').close();
+  } catch (e) {
+    $('delete-error').textContent=e.message;
+    state.plan=null;
+  } finally {
+    $('confirm-delete').disabled=false;
+    $('dismiss-delete').disabled=false;
+  }
+  if (result) {
+    await act(async()=>{
+      $('operation-message').textContent=result.message+' '+spaceText(result.space_released)+'.';
+      if (catalogView) await loadCatalogVersions(request.content_id);
+      await results();
+    });
+  }
 };
 
 function showView(view) {
   state.view=view;
-  $('analysis-panel').hidden=view!=='analysis';$('history-panel').hidden=view!=='history';
-  $('analysis-tab').setAttribute('aria-pressed',String(view==='analysis'));
-  $('history-tab').setAttribute('aria-pressed',String(view==='history'));
+  for (const name of ['analysis','catalog','history']) {
+    $(name+'-panel').hidden=view!==name;
+    $(name+'-tab').setAttribute('aria-pressed',String(view===name));
+  }
 }
 async function history() {
   const data=await api('history');const list=$('history-list');list.replaceChildren();
@@ -194,3 +242,98 @@ $('history-tab').onclick=()=>act(async()=>{await history();showView('history');}
 $('back-current').onclick=()=>act(async()=>{state.selectedId='';state.offset=0;await results();});
 
 matchMedia('(max-width:850px)').addEventListener('change',event=>{for(const paths of document.querySelectorAll('.file-paths'))paths.open=!event.matches;});
+
+function catalogAPI(params) {
+  return api('catalog?'+new URLSearchParams(params));
+}
+
+async function catalogTitles(query, cursor='', previous=[]) {
+  const data=await catalogAPI({type:catalog.kind,q:query,cursor});
+  Object.assign(catalog,{loaded:true,query,cursor,previous,next:data.page.has_more?data.page.next_cursor:''});
+  const titles=$('catalog-titles');
+  titles.replaceChildren();
+  for (const item of data.items) {
+    const title=node('button',undefined,'catalog-title');
+    title.append(node('strong',item.title || 'Untitled'));
+    if (item.year) title.append(node('span',String(item.year)));
+    title.onclick=()=>{if (!state.busy) act(()=>openCatalogItem(item));};
+    titles.append(title);
+  }
+  if (!data.items.length) titles.append(node('p','No titles found.','empty'));
+  $('catalog-pages').hidden=!catalog.previous.length&&!catalog.next;
+  $('catalog-page').textContent='Page '+(catalog.previous.length+1);
+}
+
+async function showCatalogKind(kind) {
+  catalog.kind=kind;
+  catalog.loaded=false;
+  $('catalog-movies').setAttribute('aria-pressed',String(kind==='movie'));
+  $('catalog-series').setAttribute('aria-pressed',String(kind==='series'));
+  $('catalog-query').placeholder=kind==='movie'?'Search movies':'Search series';
+  $('catalog-titles').replaceChildren();
+  $('catalog-pages').hidden=true;
+  await catalogTitles($('catalog-query').value.trim());
+}
+
+async function openCatalogItem(item) {
+  const series=item.type==='series';
+  catalog.series=series?item.content_id:'';
+  $('catalog-browse').hidden=true;
+  $('catalog-detail').hidden=false;
+  $('catalog-episodes').hidden=!series;
+  $('catalog-title').textContent=item.title+(item.year?' ('+item.year+')':'');
+  $('catalog-title').focus();
+  $('catalog-versions').replaceChildren();
+  $('catalog-season').replaceChildren();
+  $('catalog-episode').replaceChildren();
+  if (series) {
+    const {items}=await catalogAPI({view:'seasons',id:catalog.series});
+    for (const season of items) {
+      $('catalog-season').add(new Option(season.title || 'Season '+season.season_number,season.season_number));
+    }
+    if (items.length) await loadCatalogEpisodes();
+    else $('catalog-versions').append(node('p','No seasons are available.','empty'));
+  } else {
+    await loadCatalogVersions(item.content_id);
+  }
+}
+
+async function loadCatalogEpisodes() {
+  $('catalog-versions').replaceChildren();
+  const select=$('catalog-episode');
+  select.replaceChildren(new Option('Choose an episode',''));
+  const {items}=await catalogAPI({view:'episodes',id:catalog.series,season:$('catalog-season').value});
+  for (const episode of items) {
+    select.add(new Option(episode.episode_number+' · '+episode.title,episode.content_id));
+  }
+  if (!items.length) $('catalog-versions').append(node('p','No episodes are available.','empty'));
+}
+
+async function loadCatalogVersions(id) {
+  const container=$('catalog-versions');
+  container.replaceChildren();
+  if (!id) return;
+  const {item,versions,delete_enabled}=await catalogAPI({view:'versions',id});
+  if (versions.length) container.append(versionGroup({...item,versions},true,delete_enabled));
+  else container.append(node('p','No files are available for this title.','empty'));
+}
+
+$('catalog-tab').onclick=()=>act(async()=>{
+  showView('catalog');
+  if (!catalog.loaded) await catalogTitles($('catalog-query').value.trim());
+});
+$('catalog-movies').onclick=()=>act(()=>showCatalogKind('movie'));
+$('catalog-series').onclick=()=>act(()=>showCatalogKind('series'));
+$('catalog-search').onsubmit=event=>{
+  event.preventDefault();
+  if (!state.busy) act(()=>catalogTitles($('catalog-query').value.trim()));
+};
+$('catalog-prev').onclick=()=>act(()=>catalogTitles(catalog.query,catalog.previous.at(-1),catalog.previous.slice(0,-1)));
+$('catalog-next').onclick=()=>act(()=>catalogTitles(catalog.query,catalog.next,[...catalog.previous,catalog.cursor]));
+$('catalog-back').onclick=()=>{
+  $('catalog-detail').hidden=true;
+  $('catalog-browse').hidden=false;
+  $('catalog-query').focus();
+};
+$('catalog-season').onchange=()=>act(loadCatalogEpisodes);
+$('catalog-episode').onchange=()=>act(()=>loadCatalogVersions($('catalog-episode').value));
