@@ -3,15 +3,15 @@
     {
       "binaries": {
         "linux/amd64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.12/surimatrix-linux-amd64",
-          "checksum": "9c115aa8409f47e7381da4b056e29fd7577111251567b6058198b4b91c1c9a7c"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/surimatrix-linux-amd64",
+          "checksum": "85ca850dcf61365f540ca1f6dcf934fea975606041d8e42a94b100a2e622fdee"
         },
         "linux/arm64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.12/surimatrix-linux-arm64",
-          "checksum": "4870abfaeee62300d1f81af3e696230bbc27167755d9a1dfbe32845353acbc80"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/surimatrix-linux-arm64",
+          "checksum": "c6cbad12921f489aab35181af223931fb086d3b83eecb2fef91afaff54cceea8"
         }
       },
-      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.12/checksums.txt",
+      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/checksums.txt",
       "manifest": {
         "plugin_id": "silo.surimatrix",
         "version": "0.0.3",
@@ -202,19 +202,19 @@
     {
       "binaries": {
         "linux/amd64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.12/surify-linux-amd64",
-          "checksum": "5f8b33bb1704f28e2fe939ff4cdf0523c93ef9e3b309d2fbc5133c98f657f7b5"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/surify-linux-amd64",
+          "checksum": "c5d56bd2042f8f308bb1fd8e890fba1b375abee8b2c6b65d4e3450ee5b51e65c"
         },
         "linux/arm64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.12/surify-linux-arm64",
-          "checksum": "62c11d56b96cc5cd85e691e668363de3817b89b0d75ae43f4edaa3b6b68f87b0"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/surify-linux-arm64",
+          "checksum": "f2ef0b2c28b98459fdac9c7ae74d1610ea3fd1c7088635a204b2da6d04d048b8"
         },
         "darwin/arm64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.12/surify-darwin-arm64",
-          "checksum": "c2605bd99521f042771fe43517f600123dae80874f59471225ae16aed6c9d6e8"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/surify-darwin-arm64",
+          "checksum": "3b41c7df435ce046ff8aac94ea56be1b0e7769991ff06e3682b098853e45ea0f"
         }
       },
-      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.12/checksums.txt",
+      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/checksums.txt",
       "manifest": {
         "plugin_id": "silo.gotify",
         "version": "0.0.3",
@@ -399,15 +399,15 @@
     {
       "binaries": {
         "linux/amd64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.12/duplicata-linux-amd64",
-          "checksum": "f23420a46ed212ff1cce9fefb2de68a56c2b32045228483f1249c7006b74450d"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/duplicata-linux-amd64",
+          "checksum": "7b6f04f86550b201c49d08a75fc288045852778e1864dfe3ed09393e30ea6813"
         },
         "linux/arm64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.12/duplicata-linux-arm64",
-          "checksum": "3d7bf0ce1027d6a9099d5103a88cbc1c93590ddf8a8ae401fb8a7295b87f8e2e"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/duplicata-linux-arm64",
+          "checksum": "d5980b87bd46f420930535adaca60e7d674dce8bb0ea8a3372d19d5152a55bf9"
         }
       },
-      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.12/checksums.txt",
+      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/checksums.txt",
       "manifest": {
         "plugin_id": "community.duplicata-versions",
         "version": "0.1.4",
@@ -659,15 +659,15 @@
     {
       "binaries": {
         "linux/amd64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.12/surichat-linux-amd64",
-          "checksum": "53f3a2c42dc1286117125ac1fbdd39347a2ef84f4c4216fda1a2ea46f37c6a63"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/surichat-linux-amd64",
+          "checksum": "72cb6c8176649e941a632902c4e166402d06d83e25552bd0cc9d59aa656324ef"
         },
         "linux/arm64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.12/surichat-linux-arm64",
-          "checksum": "c9ce7b1f4a102a331997a53273e445357e395218b8e3b404a64f4ded167e7275"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/surichat-linux-arm64",
+          "checksum": "9cf647d27a38da1f3dd9eba44dd4ac9cd6138483b1840d09a46c924224e5545c"
         }
       },
-      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.12/checksums.txt",
+      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/checksums.txt",
       "manifest": {
         "plugin_id": "local.surichat",
         "version": "0.5.1",
@@ -908,6 +908,270 @@
           "description_markdown": "![Surichat](https://raw.githubusercontent.com/deejayexe/silo-plugin-suricata/main/plugins/surichat/brand/surichat.png)\n\nPrivate support chat with an administrator inbox, unread counts, and optional email reminders. Messages and read status are stored in an SQLite file on your server. The web interface is available in English and Spanish.",
           "setup_markdown": "1. Install Surichat from the Suricata catalog. Open Surichat from Silo Web.\n2. Set an absolute path on a writable, persistent volume for the SQLite database.\n3. Configure the internal Silo URL and a dedicated administrator API key with the monitor-read scope to list user accounts.\n4. Optionally enable email reminders and configure SMTP, the support mailbox, and your public Silo URL. If moving from an existing Surichat installation, follow the migration guide before enabling reminders.",
           "homepage_url": "https://github.com/deejayexe/silo-plugin-suricata/tree/main/plugins/surichat",
+          "source_url": "https://github.com/deejayexe/silo-plugin-suricata",
+          "support_url": "https://github.com/deejayexe/silo-plugin-suricata/issues",
+          "changelog_url": "https://github.com/deejayexe/silo-plugin-suricata/releases",
+          "publisher_name": "deejayexe",
+          "publisher_url": "https://github.com/deejayexe",
+          "license_spdx": "MIT"
+        }
+      },
+      "repo_url": "https://github.com/deejayexe/silo-plugin-suricata"
+    },
+    {
+      "binaries": {
+        "linux/amd64": {
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/surimail-linux-amd64",
+          "checksum": "d5f9c1df2917e67073f0de550658377bd0b197dac2f23765234434f23f42c60d"
+        },
+        "linux/arm64": {
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/surimail-linux-arm64",
+          "checksum": "26ee6e274c125479b9bc56f8860c81fdd3828473d111d0584fe28943b5972308"
+        }
+      },
+      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.13/checksums.txt",
+      "manifest": {
+        "plugin_id": "local.surimail",
+        "version": "0.1.0",
+        "silo_api_version": "v1",
+        "supported_platforms": [
+          {
+            "os": "linux",
+            "arch": "amd64"
+          },
+          {
+            "os": "linux",
+            "arch": "arm64"
+          }
+        ],
+        "capabilities": [
+          {
+            "type": "event_consumer.v1",
+            "id": "new-media",
+            "display_name": "New media listener",
+            "description": "Wakes the mailer when a scan adds items to a library.",
+            "subscriptions": [
+              "library.item_added",
+              "catalog.library.changed",
+              "scan_complete"
+            ]
+          },
+          {
+            "type": "scheduled_task.v1",
+            "id": "send-due",
+            "display_name": "SuriMail: send due emails",
+            "description": "Checks for new media and sends any instant alerts and digests that are due. Runs at startup; give it a 15-minute interval as a safety net."
+          },
+          {
+            "type": "http_routes.v1",
+            "id": "pages",
+            "display_name": "SuriMail pages",
+            "description": "Template editor, recipient management and self-service sign-up."
+          }
+        ],
+        "global_config_schema": [
+          {
+            "key": "silo",
+            "title": "Silo connection",
+            "description": "An API key from an admin account, used to read new episodes and movies from the catalog.",
+            "json_schema": "{\"type\":\"object\",\"properties\":{\"api_key\":{\"type\":\"string\",\"writeOnly\":true},\"profile_id\":{\"type\":\"string\"},\"base_url\":{\"type\":\"string\"},\"public_url\":{\"type\":\"string\"},\"server_name\":{\"type\":\"string\"}},\"additionalProperties\":false}",
+            "required": true,
+            "admin_form": {
+              "fields": [
+                {
+                  "key": "api_key",
+                  "label": "Admin API key",
+                  "description": "Create one under Settings → API keys while signed in as an admin. Starts with sa_.",
+                  "control": 3,
+                  "required": true,
+                  "secret": true
+                },
+                {
+                  "key": "server_name",
+                  "label": "Server name",
+                  "description": "Shown in emails as {{server_name}}.",
+                  "control": 1,
+                  "placeholder": "Silo"
+                },
+                {
+                  "key": "public_url",
+                  "label": "Public URL override",
+                  "description": "Used for Watch now and unsubscribe links. Leave empty to use SILO_PUBLIC_URL.",
+                  "control": 1,
+                  "placeholder": "https://silo.example.com"
+                },
+                {
+                  "key": "profile_id",
+                  "label": "Profile ID",
+                  "description": "The profile the plugin reads the catalog as. Leave empty to use the key owner's primary profile. Use an unrestricted profile so nothing is hidden.",
+                  "control": 1
+                },
+                {
+                  "key": "base_url",
+                  "label": "Internal API URL override",
+                  "description": "Leave empty; the plugin asks Silo for its own listener.",
+                  "control": 1,
+                  "placeholder": "http://127.0.0.1:8080"
+                }
+              ],
+              "submit_label": "Save connection",
+              "sections": [
+                {
+                  "key": "main",
+                  "title": "Connection",
+                  "field_keys": [
+                    "api_key",
+                    "server_name",
+                    "public_url"
+                  ]
+                },
+                {
+                  "key": "advanced",
+                  "title": "Advanced",
+                  "collapsible": true,
+                  "collapsed_default": true,
+                  "field_keys": [
+                    "profile_id",
+                    "base_url"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "key": "smtp",
+            "title": "Outgoing mail (SMTP)",
+            "description": "The mail server the alerts are sent through. You can reuse the details from Admin Settings → Notifications → Email.",
+            "json_schema": "{\"type\":\"object\",\"properties\":{\"host\":{\"type\":\"string\"},\"port\":{\"type\":\"number\"},\"security\":{\"type\":\"string\",\"enum\":[\"starttls\",\"tls\",\"none\"]},\"username\":{\"type\":\"string\"},\"password\":{\"type\":\"string\",\"writeOnly\":true},\"from_address\":{\"type\":\"string\"},\"from_name\":{\"type\":\"string\"},\"reply_to\":{\"type\":\"string\"}},\"additionalProperties\":false}",
+            "required": true,
+            "admin_form": {
+              "fields": [
+                {
+                  "key": "host",
+                  "label": "SMTP host",
+                  "control": 1,
+                  "placeholder": "smtp.gmail.com",
+                  "required": true
+                },
+                {
+                  "key": "port",
+                  "label": "Port",
+                  "control": 4,
+                  "default_value": 587,
+                  "validation": {
+                    "has_min": true,
+                    "min": 1,
+                    "has_max": true,
+                    "max": 65535
+                  }
+                },
+                {
+                  "key": "security",
+                  "label": "Security",
+                  "control": 6,
+                  "default_value": "starttls",
+                  "options": [
+                    {
+                      "value": "starttls",
+                      "label": "STARTTLS (port 587)"
+                    },
+                    {
+                      "value": "tls",
+                      "label": "TLS (port 465)"
+                    },
+                    {
+                      "value": "none",
+                      "label": "None"
+                    }
+                  ]
+                },
+                {
+                  "key": "username",
+                  "label": "Username",
+                  "description": "Leave empty for no authentication.",
+                  "control": 1
+                },
+                {
+                  "key": "password",
+                  "label": "Password",
+                  "description": "For Gmail, use an app password.",
+                  "control": 3,
+                  "secret": true
+                },
+                {
+                  "key": "from_address",
+                  "label": "From address",
+                  "control": 1,
+                  "placeholder": "silo@example.com",
+                  "required": true
+                },
+                {
+                  "key": "from_name",
+                  "label": "From name",
+                  "control": 1,
+                  "placeholder": "Silo"
+                },
+                {
+                  "key": "reply_to",
+                  "label": "Reply-to address",
+                  "control": 1
+                }
+              ],
+              "submit_label": "Save mail server"
+            }
+          }
+        ],
+        "http_routes": [
+          {
+            "id": "admin-page",
+            "method": "GET",
+            "path": "/admin/",
+            "access": "admin",
+            "navigable": true,
+            "navigation_label": "SuriMail",
+            "navigation_kind": "admin"
+          },
+          {
+            "id": "admin-api",
+            "method": "*",
+            "path": "/api/admin/*",
+            "access": "admin"
+          },
+          {
+            "id": "me-page",
+            "method": "GET",
+            "path": "/me/",
+            "access": "authenticated",
+            "navigable": true,
+            "navigation_label": "SuriMail",
+            "navigation_kind": "user"
+          },
+          {
+            "id": "me-api",
+            "method": "*",
+            "path": "/api/me/*",
+            "access": "authenticated"
+          },
+          {
+            "id": "public",
+            "method": "*",
+            "path": "/public/*",
+            "access": "public"
+          },
+          {
+            "id": "brand-logo",
+            "method": "GET",
+            "path": "/brand/surimail.webp",
+            "access": "public"
+          }
+        ],
+        "category": "Notifications",
+        "presentation": {
+          "display_name": "SuriMail",
+          "summary": "Send customizable email alerts and digests for new movies and episodes in Silo.",
+          "description_markdown": "Sends an email when new episodes or movies arrive anywhere on the server, not just for series a profile follows.\n\n- Instant alerts, daily digests or weekly digests per recipient\n- Fully editable subject, HTML and plain-text templates with variables such as `{{show_name}}`, `{{episode_name}}` and `{{show_synopsis}}`\n- Posters and episode stills embedded in the email\n- Admin-managed recipients plus a self-service sign-up page for every user, with one-click unsubscribe\n\nBased on Email Alerts by lockyuk (MIT).",
+          "setup_markdown": "1. Create an admin API key (Settings → API keys) and paste it into **Silo connection**.\n2. Fill in **Outgoing mail (SMTP)**.\n3. Open **SuriMail** in the admin menu to edit templates, add recipients and send a test.\n4. In Scheduled Tasks, give **Email alerts: send due emails** a 15-minute interval so digests go out even when no scan runs.",
+          "homepage_url": "https://github.com/deejayexe/silo-plugin-suricata/tree/main/plugins/surimail",
           "source_url": "https://github.com/deejayexe/silo-plugin-suricata",
           "support_url": "https://github.com/deejayexe/silo-plugin-suricata/issues",
           "changelog_url": "https://github.com/deejayexe/silo-plugin-suricata/releases",
