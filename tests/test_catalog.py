@@ -26,7 +26,7 @@ class CatalogTests(unittest.TestCase):
                              (directory / "repository.json").read_bytes())
             entries = json.loads((directory / "manifest.json").read_text())["plugins"]
             self.assertEqual({e["manifest"]["plugin_id"] for e in entries},
-                             {"silo.surimatrix", "silo.gotify", "community.duplicata-versions", "local.surichat"})
+                             {"silo.surimatrix", "silo.gotify", "community.duplicata-versions", "local.surichat", "local.surimail"})
             for entry in entries:
                 manifest = entry["manifest"]
                 for platform, binary in entry["binaries"].items():
@@ -36,7 +36,11 @@ class CatalogTests(unittest.TestCase):
                     name = filename.split("-")[0]
                     osname, arch = platform.split("/")
                     with zipfile.ZipFile(directory / f"{name}_{manifest['version']}_{osname}_{arch}.zip") as z:
-                        self.assertEqual(set(z.namelist()), {"manifest.json", "plugin"})
+                        files = {"manifest.json", "plugin"}
+                        if name == "surimail":
+                            files.add("LICENSE")
+                            self.assertEqual(z.read("LICENSE"), (ROOT / "plugins" / name / "LICENSE").read_bytes())
+                        self.assertEqual(set(z.namelist()), files)
                         packaged = json.loads(z.read("manifest.json"))
                         self.assertEqual(packaged["checksum"], hashlib.sha256(z.read("plugin")).hexdigest())
                         self.assertEqual(packaged["version"], manifest["version"])

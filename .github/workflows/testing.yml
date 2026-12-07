@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        plugin: [surimatrix, surify, duplicata, surichat]
+        plugin: [surimatrix, surify, duplicata, surichat, surimail]
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
@@ -64,6 +64,9 @@ jobs:
           arch=$(go env GOARCH)
           mkdir -p ../../dist
           go build "${flags[@]}" -trimpath -ldflags="-s -w -X main.version=$version" -o "../../dist/$PLUGIN-linux-$arch" .
+          if [ "$PLUGIN" = surimail ]; then
+            "../../dist/$PLUGIN-linux-$arch" --license | cmp LICENSE -
+          fi
           "../../dist/$PLUGIN-linux-$arch" manifest > ../../dist/runtime-manifest.json
           python3 - "$version" <<'PY'
           import json, re, sys

@@ -1,0 +1,250 @@
+{
+  "plugin_id": "local.surimail",
+  "version": "0.1.0",
+  "silo_api_version": "v1",
+  "supported_platforms": [
+    {
+      "os": "linux",
+      "arch": "amd64"
+    },
+    {
+      "os": "linux",
+      "arch": "arm64"
+    }
+  ],
+  "category": "Notifications",
+  "capabilities": [
+    {
+      "type": "event_consumer.v1",
+      "id": "new-media",
+      "display_name": "New media listener",
+      "description": "Wakes the mailer when a scan adds items to a library.",
+      "subscriptions": [
+        "library.item_added",
+        "catalog.library.changed",
+        "scan_complete"
+      ]
+    },
+    {
+      "type": "scheduled_task.v1",
+      "id": "send-due",
+      "display_name": "SuriMail: send due emails",
+      "description": "Checks for new media and sends any instant alerts and digests that are due. Runs at startup; give it a 15-minute interval as a safety net."
+    },
+    {
+      "type": "http_routes.v1",
+      "id": "pages",
+      "display_name": "SuriMail pages",
+      "description": "Template editor, recipient management and self-service sign-up."
+    }
+  ],
+  "http_routes": [
+    {
+      "id": "admin-page",
+      "method": "GET",
+      "path": "/admin/",
+      "access": "admin",
+      "navigable": true,
+      "navigation_label": "SuriMail",
+      "navigation_kind": "admin"
+    },
+    {
+      "id": "admin-api",
+      "method": "*",
+      "path": "/api/admin/*",
+      "access": "admin"
+    },
+    {
+      "id": "me-page",
+      "method": "GET",
+      "path": "/me/",
+      "access": "authenticated",
+      "navigable": true,
+      "navigation_label": "SuriMail",
+      "navigation_kind": "user"
+    },
+    {
+      "id": "me-api",
+      "method": "*",
+      "path": "/api/me/*",
+      "access": "authenticated"
+    },
+    {
+      "id": "public",
+      "method": "*",
+      "path": "/public/*",
+      "access": "public"
+    },
+    {
+      "id": "brand-logo",
+      "method": "GET",
+      "path": "/brand/surimail.webp",
+      "access": "public"
+    }
+  ],
+  "global_config_schema": [
+    {
+      "key": "silo",
+      "title": "Silo connection",
+      "description": "An API key from an admin account, used to read new episodes and movies from the catalog.",
+      "required": true,
+      "json_schema": "{\"type\":\"object\",\"properties\":{\"api_key\":{\"type\":\"string\",\"writeOnly\":true},\"profile_id\":{\"type\":\"string\"},\"base_url\":{\"type\":\"string\"},\"public_url\":{\"type\":\"string\"},\"server_name\":{\"type\":\"string\"}},\"additionalProperties\":false}",
+      "admin_form": {
+        "fields": [
+          {
+            "key": "api_key",
+            "label": "Admin API key",
+            "description": "Create one under Settings → API keys while signed in as an admin. Starts with sa_.",
+            "control": 3,
+            "secret": true,
+            "required": true
+          },
+          {
+            "key": "server_name",
+            "label": "Server name",
+            "description": "Shown in emails as {{server_name}}.",
+            "control": 1,
+            "placeholder": "Silo"
+          },
+          {
+            "key": "public_url",
+            "label": "Public URL override",
+            "description": "Used for Watch now and unsubscribe links. Leave empty to use SILO_PUBLIC_URL.",
+            "control": 1,
+            "placeholder": "https://silo.example.com"
+          },
+          {
+            "key": "profile_id",
+            "label": "Profile ID",
+            "description": "The profile the plugin reads the catalog as. Leave empty to use the key owner's primary profile. Use an unrestricted profile so nothing is hidden.",
+            "control": 1
+          },
+          {
+            "key": "base_url",
+            "label": "Internal API URL override",
+            "description": "Leave empty; the plugin asks Silo for its own listener.",
+            "control": 1,
+            "placeholder": "http://127.0.0.1:8080"
+          }
+        ],
+        "sections": [
+          {
+            "key": "main",
+            "title": "Connection",
+            "field_keys": [
+              "api_key",
+              "server_name",
+              "public_url"
+            ]
+          },
+          {
+            "key": "advanced",
+            "title": "Advanced",
+            "collapsible": true,
+            "collapsed_default": true,
+            "field_keys": [
+              "profile_id",
+              "base_url"
+            ]
+          }
+        ],
+        "submit_label": "Save connection"
+      }
+    },
+    {
+      "key": "smtp",
+      "title": "Outgoing mail (SMTP)",
+      "description": "The mail server the alerts are sent through. You can reuse the details from Admin Settings → Notifications → Email.",
+      "required": true,
+      "json_schema": "{\"type\":\"object\",\"properties\":{\"host\":{\"type\":\"string\"},\"port\":{\"type\":\"number\"},\"security\":{\"type\":\"string\",\"enum\":[\"starttls\",\"tls\",\"none\"]},\"username\":{\"type\":\"string\"},\"password\":{\"type\":\"string\",\"writeOnly\":true},\"from_address\":{\"type\":\"string\"},\"from_name\":{\"type\":\"string\"},\"reply_to\":{\"type\":\"string\"}},\"additionalProperties\":false}",
+      "admin_form": {
+        "fields": [
+          {
+            "key": "host",
+            "label": "SMTP host",
+            "control": 1,
+            "placeholder": "smtp.gmail.com",
+            "required": true
+          },
+          {
+            "key": "port",
+            "label": "Port",
+            "control": 4,
+            "default_value": 587,
+            "validation": {
+              "has_min": true,
+              "min": 1,
+              "has_max": true,
+              "max": 65535
+            }
+          },
+          {
+            "key": "security",
+            "label": "Security",
+            "control": 6,
+            "default_value": "starttls",
+            "options": [
+              {
+                "value": "starttls",
+                "label": "STARTTLS (port 587)"
+              },
+              {
+                "value": "tls",
+                "label": "TLS (port 465)"
+              },
+              {
+                "value": "none",
+                "label": "None"
+              }
+            ]
+          },
+          {
+            "key": "username",
+            "label": "Username",
+            "description": "Leave empty for no authentication.",
+            "control": 1
+          },
+          {
+            "key": "password",
+            "label": "Password",
+            "description": "For Gmail, use an app password.",
+            "control": 3,
+            "secret": true
+          },
+          {
+            "key": "from_address",
+            "label": "From address",
+            "control": 1,
+            "placeholder": "silo@example.com",
+            "required": true
+          },
+          {
+            "key": "from_name",
+            "label": "From name",
+            "control": 1,
+            "placeholder": "Silo"
+          },
+          {
+            "key": "reply_to",
+            "label": "Reply-to address",
+            "control": 1
+          }
+        ],
+        "submit_label": "Save mail server"
+      }
+    }
+  ],
+  "presentation": {
+    "display_name": "SuriMail",
+    "summary": "Send customizable email alerts and digests for new movies and episodes in Silo.",
+    "description_markdown": "Sends an email when new episodes or movies arrive anywhere on the server, not just for series a profile follows.\n\n- Instant alerts, daily digests or weekly digests per recipient\n- Fully editable subject, HTML and plain-text templates with variables such as `{{show_name}}`, `{{episode_name}}` and `{{show_synopsis}}`\n- Posters and episode stills embedded in the email\n- Admin-managed recipients plus a self-service sign-up page for every user, with one-click unsubscribe\n\nBased on Email Alerts by lockyuk (MIT).",
+    "setup_markdown": "1. Create an admin API key (Settings → API keys) and paste it into **Silo connection**.\n2. Fill in **Outgoing mail (SMTP)**.\n3. Open **SuriMail** in the admin menu to edit templates, add recipients and send a test.\n4. In Scheduled Tasks, give **Email alerts: send due emails** a 15-minute interval so digests go out even when no scan runs.",
+    "publisher_name": "deejayexe",
+    "license_spdx": "MIT",
+    "homepage_url": "https://github.com/deejayexe/silo-plugin-suricata/tree/main/plugins/surimail",
+    "source_url": "https://github.com/deejayexe/silo-plugin-suricata",
+    "support_url": "https://github.com/deejayexe/silo-plugin-suricata/issues",
+    "changelog_url": "https://github.com/deejayexe/silo-plugin-suricata/releases",
+    "publisher_url": "https://github.com/deejayexe"
+  }
+}

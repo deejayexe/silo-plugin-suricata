@@ -16,5 +16,15 @@
     "repository": "https://github.com/deejayexe/silo-plugin-duplicata-versions.git",
     "branch": "main",
     "commit": "4f803391707ee102b86b5b2ea7d3be57314f52fd"
+  },
+  {
+    "plugin": "surimail",
+    "repository": "https://github.com/BEisem/silo-plugins.git",
+    "branch": "main",
+    "commit": "7d1835a3dc40b7e6a29bb3008a596c6cc7e12414",
+    "path": "plugins/email-alerts",
+    "original_author": "lockyuk",
+    "original_commit": "6f971f7708141bc696e74030f6697a5135c06f92",
+    "license": "MIT"
   }
 ]

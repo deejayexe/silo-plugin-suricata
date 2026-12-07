@@ -10,6 +10,7 @@
 | <img src="plugins/surify/web/surify-logo.webp" alt="Surify" width="56"> | [Surify](plugins/surify/README.md) | Sends playback, new-content and server alerts through Gotify, with administrator controls. |
 | <img src="plugins/duplicata/internal/review/web/logo.png" alt="Duplicata Versions" width="56"> | [Duplicata Versions](plugins/duplicata/README.md) | Finds movie and episode versions across libraries and lets administrators remove selected files. |
 | <img src="plugins/surichat/brand/surichat.png" alt="Surichat" width="56"> | [Surichat](plugins/surichat/README.md) | Private support chat for users and administrators, with optional email reminders. |
+| <img src="plugins/surimail/web/surimail.webp" alt="SuriMail" width="56"> | [SuriMail](plugins/surimail/README.md) | Sends email alerts and digests for new movies and episodes, with editable templates and subscriptions. |
 
 ## Install
 

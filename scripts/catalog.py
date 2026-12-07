@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PLUGINS = ("surimatrix", "surify", "duplicata", "surichat")
+PLUGINS = ("surimatrix", "surify", "duplicata", "surichat", "surimail")
 
 
 def build(directory, repo, tag, build_number, stable=False):
@@ -44,6 +44,8 @@ def build(directory, repo, tag, build_number, stable=False):
             archive = directory / f"{name}_{manifest['version']}_{osname}_{arch}.zip"
             with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
                 z.writestr("manifest.json", json.dumps(packaged, ensure_ascii=False, indent=2))
+                if name == "surimail":
+                    z.write(ROOT / "plugins" / name / "LICENSE", "LICENSE")
                 info = zipfile.ZipInfo("plugin")
                 info.external_attr = 0o100755 << 16
                 z.writestr(info, binary, compress_type=zipfile.ZIP_DEFLATED)

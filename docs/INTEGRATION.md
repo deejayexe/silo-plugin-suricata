@@ -7,12 +7,13 @@
 | surimatrix | `testing` | `bfdfd4eaab5c1f2dc0009225a38c57c3124b809c` |
 | surify | `testing/0.0.1` | `b7824276512774ffe21c5bff9d977ce99a6d4bee` |
 | duplicata | `main` | `4f803391707ee102b86b5b2ea7d3be57314f52fd` |
+| surimail | `main` | [`7d1835a3dc40b7e6a29bb3008a596c6cc7e12414`](https://github.com/BEisem/silo-plugins/tree/7d1835a3dc40b7e6a29bb3008a596c6cc7e12414/plugins/email-alerts) |
 
 Duplicata's `main` includes the latest history scrolling correction and stable 0.1.0; its older `duplicata-0.0.1` branch was compared before selecting `main`. The `main` branches of Surimatrix and Gotify contain only their initial README files; their testing branches contain the implementations.
 
 ## Layout and compatibility
 
-Each plugin keeps its own Go module and pinned dependencies under `plugins/`. Original module names and plugin IDs are retained to preserve internal imports and existing Silo configuration. Surify is the visible Gotify plugin name; `silo.gotify` remains its technical identity.
+Each plugin keeps its own Go module and pinned dependencies under `plugins/`. The imported Surimatrix, Surify and Duplicata modules retain their plugin IDs for update compatibility. Surify is the visible name for `silo.gotify`. SuriMail uses `local.surimail` for installations managed by the Suricata catalog.
 
 Readmes use Duplicata's centered logo/title, short installation instructions and practical setup sections. The general README uses 56-pixel logos. Surimatrix's longer operational guide is retained under `plugins/surimatrix/docs/`.
 
