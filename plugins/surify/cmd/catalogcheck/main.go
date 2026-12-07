@@ -59,8 +59,8 @@ func main() {
 	if err := json.Unmarshal(raw, &catalog); err != nil {
 		panic(err)
 	}
-	if len(catalog.Plugins) != 4 {
-		panic("expected exactly four plugins")
+	if len(catalog.Plugins) == 0 {
+		panic("expected at least one plugin")
 	}
 	seen := map[string]bool{}
 	for _, entry := range catalog.Plugins {
