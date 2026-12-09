@@ -19,8 +19,10 @@
 .view-tabs{flex-wrap:wrap}
 .catalog-titles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;margin-top:16px}
 .catalog-titles .empty{grid-column:1/-1}
-.catalog-title{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;text-align:left;overflow-wrap:anywhere}
-.catalog-title span{color:var(--muted);font-size:13px;font-weight:400;flex-shrink:0}
+.catalog-title{display:flex;align-items:center;gap:12px;min-width:0;text-align:left;overflow-wrap:anywhere}
+.catalog-title .poster{width:42px;height:63px}
+.catalog-title-label{display:grid;min-width:0}
+.catalog-title-label small{color:var(--muted);font-size:13px;font-weight:400}
 #catalog-query{font:inherit;font-size:17px;min-height:48px;width:100%;padding:11px 15px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)}
 #catalog-query:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 #catalog-title{overflow-wrap:anywhere}

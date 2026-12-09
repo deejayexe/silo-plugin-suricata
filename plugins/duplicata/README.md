@@ -24,7 +24,7 @@ For manual installation, download the Linux binary for your architecture from [R
 
 ## Find versions
 
-Open **Catalog**, choose **Movies** or **Series**, and search by title. For a series, choose a season and episode. The version list shows each file's library, resolution, codecs, size and edition.
+Open **Catalog**, choose **Movies** or **Series**, and search by title. Use the poster and year to identify the right title. For a series, choose a season and episode. The version list shows each file's library, resolution, codecs, size and edition.
 
 ## Delete files
 

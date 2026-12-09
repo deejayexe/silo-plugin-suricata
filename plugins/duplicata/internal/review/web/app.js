@@ -48,6 +48,19 @@ const gib = n => ((n || 0) / 1024 ** 3).toLocaleString('en', {maximumFractionDig
 const capacity = n => {n=Math.max(0,n||0);const units=['B','KiB','MiB','GiB','TiB','PiB'];let unit=0;while(n>=1024&&unit<units.length-1){n/=1024;unit++;}return n.toLocaleString('en',{maximumFractionDigits:2})+' '+units[unit];};
 const spaceText = estimate => estimate ? 'Estimated space released: '+capacity(estimate.bytes)+(estimate.basis==='hardlinks'?' · Other hardlinks retain the data':'') : 'Space released: unknown';
 const length = seconds => seconds ? Math.floor(seconds/3600)+' h '+Math.floor(seconds%3600/60)+' min' : '—';
+function posterImage(params) {
+  const poster=node('img',undefined,'poster');
+  poster.alt='';
+  poster.loading='lazy';
+  poster.decoding='async';
+  poster.onerror=()=>{
+    const placeholder=node('span','▧','poster placeholder');
+    placeholder.setAttribute('aria-hidden','true');
+    poster.replaceWith(placeholder);
+  };
+  poster.src=new URL('./poster?'+new URLSearchParams(params),location.href);
+  return poster;
+}
 function render(groups) {
   const container = $('groups'); container.replaceChildren();
   if (!groups?.length) {
@@ -61,7 +74,7 @@ function versionGroup(group, catalogView=false, deletionEnabled=false) {
   const card=node('article',undefined,'group');
   const heading=node('div',undefined,'group-heading');
   if (!catalogView) {
-    const poster=node('img',undefined,'poster');poster.alt='';poster.loading='lazy';poster.src=new URL('./poster?group='+encodeURIComponent(group.id)+'&scan_id='+encodeURIComponent(state.id),location.href);poster.onerror=()=>{poster.replaceWith(node('span','▧','poster placeholder'));};heading.append(poster);
+    heading.append(posterImage({group:group.id,scan_id:state.id}));
   }
   heading.append(node('h3', (group.series_title ? group.series_title+' · ' : '') + group.title + (group.year ? ' ('+group.year+')' : '')),
     node('span',group.versions.length+' versions','badge'));
@@ -265,8 +278,10 @@ async function catalogTitles(query, cursor='', previous=[]) {
   titles.replaceChildren();
   for (const item of data.items) {
     const title=node('button',undefined,'catalog-title');
-    title.append(node('strong',item.title || 'Untitled'));
-    if (item.year) title.append(node('span',String(item.year)));
+    const label=node('span',undefined,'catalog-title-label');
+    label.append(node('strong',item.title || 'Untitled'));
+    if (item.year) label.append(node('small',String(item.year)));
+    title.append(posterImage({catalog_id:item.content_id}),label);
     title.onclick=()=>{if (!state.busy) act(()=>openCatalogItem(item));};
     titles.append(title);
   }
