@@ -55,6 +55,9 @@ func TestBrandedReminderUsesSignInAndInlineWordmark(t *testing.T) {
 	if err != nil || sender.Name != "Example & Silo" || sender.Address != cfg.from {
 		t.Fatalf("unexpected From: %q (%v)", msg.Header.Get("From"), err)
 	}
+	if id := msg.Header.Get("Message-ID"); !strings.HasPrefix(id, "<") || !strings.HasSuffix(id, "@example.test>") {
+		t.Fatalf("expected a Message-ID with the sender domain, got %q", id)
+	}
 	subject, err := new(mime.WordDecoder).DecodeHeader(msg.Header.Get("Subject"))
 	if err != nil || subject != "Example & Silo - Surichat Mensajes pendientes / Unread messages" {
 		t.Fatalf("unexpected Subject: %q (%v)", subject, err)

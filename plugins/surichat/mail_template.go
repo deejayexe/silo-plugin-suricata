@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -143,7 +144,9 @@ func reminderMessage(out io.Writer, m mailSettings, to string, unread int) error
 	messageType := mime.FormatMediaType("multipart/alternative", map[string]string{"boundary": alternative.Boundary()})
 	sender := (&mail.Address{Name: brand.Name, Address: m.from}).String()
 	subject := mime.QEncoding.Encode("utf-8", brand.Name+" - Surichat Mensajes pendientes / Unread messages")
-	if _, err := fmt.Fprintf(out, "From: %s\r\nTo: <%s>\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\nContent-Type: %s\r\n\r\n", sender, to, subject, time.Now().Format(time.RFC1123Z), messageType); err != nil {
+	domain := m.from[strings.LastIndexByte(m.from, '@')+1:]
+	if _, err := fmt.Fprintf(out, "From: %s\r\nTo: <%s>\r\nSubject: %s\r\nMessage-ID: <%s@%s>\r\nDate: %s\r\nMIME-Version: 1.0\r\nContent-Type: %s\r\n\r\n",
+		sender, to, subject, rand.Text(), domain, time.Now().Format(time.RFC1123Z), messageType); err != nil {
 		return err
 	}
 	if err := writeReminderPart(alternative, "text/plain", []byte(plain)); err != nil {
