@@ -83,9 +83,9 @@ func (s *routeServer) Handle(ctx context.Context, in *pluginv1.HandleHTTPRequest
 	}
 	path := req.path
 	switch {
-	case path == "/admin/" || path == "/admin":
+	case path == "/admin":
 		return page(adminPage), nil
-	case path == "/me/" || path == "/me":
+	case path == "/me":
 		return page(mePage), nil
 	case strings.HasPrefix(path, "/api/admin/"):
 		return s.app.adminAPI(ctx, req, strings.TrimPrefix(path, "/api/admin/")), nil

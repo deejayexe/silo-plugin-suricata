@@ -96,7 +96,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 <div class="wrap">
   <header>
     <div class="brand">
-      <h1><img src="../brand/surimail.webp" width="104" height="104" alt="SuriMail"></h1>
+      <h1><img src="./brand/surimail.webp" width="104" height="104" alt="SuriMail"></h1>
       <div class="sub" id="server-line">Loading…</div>
     </div>
     <div class="spacer"></div>
@@ -351,7 +351,7 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   const theme = qs.get("theme");
   if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
 
-  const API = "../api/admin/";
+  const API = "./api/admin/";
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

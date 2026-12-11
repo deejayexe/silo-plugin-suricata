@@ -39,7 +39,7 @@ def build(directory, repo, tag, build_number, stable=False):
             binaries[f"{osname}/{arch}"] = dict(url=f"{release}/{filename}", checksum=checksum)
             sums.append(f"{checksum}  {filename}")
             packaged = copy.deepcopy(manifest)
-            packaged["supported_platforms"] = [platform]
+            # Silo compares the installed manifest with the one in the binary.
             packaged["checksum"] = checksum
             archive = directory / f"{name}_{manifest['version']}_{osname}_{arch}.zip"
             with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:

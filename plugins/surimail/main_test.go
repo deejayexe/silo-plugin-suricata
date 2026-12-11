@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"path"
 	"testing"
 
 	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
@@ -23,6 +24,18 @@ func TestSuricataPackageManifest(t *testing.T) {
 	}
 	if m.GetPluginId() != "local.surimail" {
 		t.Fatalf("unexpected plugin ID %q", m.GetPluginId())
+	}
+	navigation := map[string]string{}
+	for _, route := range m.GetHttpRoutes() {
+		if path.Clean(route.GetPath()) != route.GetPath() {
+			t.Errorf("non-canonical Silo route: %q", route.GetPath())
+		}
+		if route.GetNavigable() {
+			navigation[route.GetNavigationKind()] = route.GetPath() + " " + route.GetAccess()
+		}
+	}
+	if navigation["admin"] != "/admin admin" || navigation["user"] != "/me authenticated" {
+		t.Fatalf("unexpected navigation routes: %v", navigation)
 	}
 	// The catalog loader uses encoding/json for protobuf configuration enums.
 	var catalog pluginv1.PluginManifest

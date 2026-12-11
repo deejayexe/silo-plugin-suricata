@@ -44,7 +44,7 @@ class CatalogTests(unittest.TestCase):
                         packaged = json.loads(z.read("manifest.json"))
                         self.assertEqual(packaged["checksum"], hashlib.sha256(z.read("plugin")).hexdigest())
                         self.assertEqual(packaged["version"], manifest["version"])
-                        self.assertEqual(packaged["supported_platforms"], [dict(os=osname, arch=arch)])
+                        self.assertEqual(packaged["supported_platforms"], manifest["supported_platforms"])
                         self.assertTrue(z.getinfo("plugin").external_attr >> 16 & 0o111)
                 if manifest["plugin_id"] == "community.duplicata-versions":
                     source_version = (ROOT / "plugins/duplicata/VERSION").read_text().strip()
