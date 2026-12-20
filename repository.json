@@ -3,15 +3,15 @@
     {
       "binaries": {
         "linux/amd64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/surimatrix-linux-amd64",
-          "checksum": "9d0e0c4b32016b7edd49c4f4b85d87f4efa36ade6ad481d2e8cf98e2dd5acbe2"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/surimatrix-linux-amd64",
+          "checksum": "1336c263a4b286a0dd39b98dafe62770832106a22b0d251f9950e27d0eb3e79e"
         },
         "linux/arm64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/surimatrix-linux-arm64",
-          "checksum": "382a8fc30eebdeb969b206a3ca00c22a6b572472bbcf7940dd6acfc79e6c3506"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/surimatrix-linux-arm64",
+          "checksum": "fde9d8e2ade23fe9fa626f5649dca734c9398608d3b628a391f03f30cae827f8"
         }
       },
-      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/checksums.txt",
+      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/checksums.txt",
       "manifest": {
         "plugin_id": "silo.surimatrix",
         "version": "0.0.3",
@@ -202,19 +202,19 @@
     {
       "binaries": {
         "linux/amd64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/surify-linux-amd64",
-          "checksum": "11d98e2332918ddb308c8e39dbead20d0386c7fb21544c8b7943cee37b60f05b"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/surify-linux-amd64",
+          "checksum": "d8335698a6f6b493c14e1047baa49acf4925695d62635cec06feb40568d73663"
         },
         "linux/arm64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/surify-linux-arm64",
-          "checksum": "a9e8268d5a196fdaa3330de480136d0006776c8cab161a929bcfa17d5707fc56"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/surify-linux-arm64",
+          "checksum": "d5ae40d31a9da73c1256c5df67b95e296b5adf4eada76d65b76ac4a5bf5fedb6"
         },
         "darwin/arm64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/surify-darwin-arm64",
-          "checksum": "47f9375cb09a843362abb0b7bc60c15cd25096cdb069f2634e9f6bc57613eae3"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/surify-darwin-arm64",
+          "checksum": "5710b32f97c926b9155f16c1c08db3e57856744a9dadee606a77dd0bc1bab581"
         }
       },
-      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/checksums.txt",
+      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/checksums.txt",
       "manifest": {
         "plugin_id": "silo.gotify",
         "version": "0.0.3",
@@ -399,15 +399,15 @@
     {
       "binaries": {
         "linux/amd64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/duplicata-linux-amd64",
-          "checksum": "28ef50343fcf01f5ef2f398ce2c9dd8b7205758c3f20232a9a089e84d513950b"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/duplicata-linux-amd64",
+          "checksum": "0521ef4cb8fb2b5cf1c4342b67823015f1137dc962decec66e57d2cc8c6cd341"
         },
         "linux/arm64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/duplicata-linux-arm64",
-          "checksum": "019a4f1e577588d7477904b770e909b4eddb57d4ed086d633cea59c6b14e0cdb"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/duplicata-linux-arm64",
+          "checksum": "cfdd5522f7edac0f8b877b4c09ed890eb15d656a2d22d203f6cd12393e94d33e"
         }
       },
-      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/checksums.txt",
+      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/checksums.txt",
       "manifest": {
         "plugin_id": "community.duplicata-versions",
         "version": "0.1.5",
@@ -659,18 +659,18 @@
     {
       "binaries": {
         "linux/amd64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/surichat-linux-amd64",
-          "checksum": "7ce9069a82b071e13ae901709851702e80d11d10a6f607b3b58c1d08038bb472"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/surichat-linux-amd64",
+          "checksum": "bf17a2d9b6f542aa8c824b74e36e645e49a6c9ee7a73c3a2e35ab84a2c2e2b0d"
         },
         "linux/arm64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/surichat-linux-arm64",
-          "checksum": "94b0d402c0dcdb1864a7af5c206a86166ee83940a6a71b4a60b07018475a3891"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/surichat-linux-arm64",
+          "checksum": "7b722c98e7c48bb3cff003e93caa6cb503839b4418f964018040a18eaed302c6"
         }
       },
-      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/checksums.txt",
+      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/checksums.txt",
       "manifest": {
         "plugin_id": "local.surichat",
-        "version": "0.5.4",
+        "version": "0.5.5",
         "silo_api_version": "v1",
         "supported_platforms": [
           {
@@ -794,7 +794,7 @@
           {
             "key": "gotify",
             "title": "Gotify notifications (optional)",
-            "json_schema": "{\"type\": \"object\", \"properties\": {\"enabled\": {\"type\": \"boolean\", \"default\": false}, \"server_url\": {\"type\": \"string\"}, \"app_token\": {\"type\": \"string\", \"writeOnly\": true}, \"language\": {\"type\": \"string\", \"enum\": [\"es\", \"en\"], \"default\": \"es\"}}, \"additionalProperties\": false}",
+            "json_schema": "{\"type\": \"object\", \"properties\": {\"enabled\": {\"type\": \"boolean\", \"default\": false}, \"server_url\": {\"type\": \"string\"}, \"app_token\": {\"type\": \"string\", \"writeOnly\": true}, \"language\": {\"type\": \"string\", \"enum\": [\"es\", \"en\"], \"default\": \"es\"}, \"read_notices\": {\"type\": \"boolean\", \"default\": false}}, \"additionalProperties\": false}",
             "admin_form": {
               "fields": [
                 {
@@ -832,6 +832,12 @@
                       "label": "English"
                     }
                   ]
+                },
+                {
+                  "key": "read_notices",
+                  "label": "Notify when users read replies",
+                  "description": "Send a Gotify notice when a user reads new administrator replies in Surichat.",
+                  "control": 5
                 }
               ]
             }
@@ -950,15 +956,15 @@
     {
       "binaries": {
         "linux/amd64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/surimail-linux-amd64",
-          "checksum": "2b1c2aa09b261994fcbedad0a83bda1d595830ed5f3459001f43f35796028582"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/surimail-linux-amd64",
+          "checksum": "26ef1710f85a3a491f0f88bef28b1988b173aa9116c08995d1eed1ab56be9082"
         },
         "linux/arm64": {
-          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/surimail-linux-arm64",
-          "checksum": "dd537f6dcc8baf32b0c8d7336cd432d06f38ade0e93253434997be62fb0f6e10"
+          "url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/surimail-linux-arm64",
+          "checksum": "b9f841a08b2a455f51caaeaf4ad6c2ec2e17d63713da87c35e60daeb053d7490"
         }
       },
-      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.18/checksums.txt",
+      "checksums_url": "https://github.com/deejayexe/silo-plugin-suricata/releases/download/v0.0.19/checksums.txt",
       "manifest": {
         "plugin_id": "local.surimail",
         "version": "0.1.1",
