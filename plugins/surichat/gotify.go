@@ -32,6 +32,7 @@ var gotifyHTTP = &http.Client{
 
 type gotifySettings struct {
 	endpoint, token, language string
+	readNotices               bool
 }
 
 type gotifyChatMessage struct {
@@ -39,6 +40,7 @@ type gotifyChatMessage struct {
 	userID       int
 	sender, body string
 	at           time.Time
+	readCount    int
 }
 
 func newGotifySettings(server, token, language string) (gotifySettings, error) {
@@ -98,13 +100,19 @@ func (s *support) flushGotify() {
 			return
 		}
 		end := 1
-		for end < min(gotifyMaxBatch, len(pending)) && pending[end].userID == pending[0].userID {
+		reads := pending[0].readCount > 0
+		for end < min(gotifyMaxBatch, len(pending)) && pending[end].userID == pending[0].userID &&
+			(pending[end].readCount > 0) == reads {
 			end++
 		}
-		messages, err := liveGotifyMessages(ctx, db, pending[:end])
-		if err != nil {
-			log.Print("surichat: Gotify: could not check pending chat messages")
-			return
+		messages := pending[:end]
+		if !reads {
+			var err error
+			messages, err = liveGotifyMessages(ctx, db, messages)
+			if err != nil {
+				log.Print("surichat: Gotify: could not check pending chat messages")
+				return
+			}
 		}
 		s.mu.Lock()
 		current := s.config.gotify == cfg
@@ -145,6 +153,23 @@ func liveGotifyMessages(ctx context.Context, db *sql.DB, messages []gotifyChatMe
 
 func (cfg gotifySettings) send(ctx context.Context, messages []gotifyChatMessage) error {
 	sender := messages[len(messages)-1].sender
+	if messages[0].readCount > 0 {
+		count := 0
+		for _, message := range messages {
+			count += message.readCount
+		}
+		title, body := sender+" ha leído tu respuesta en Surichat", "Ha leído 1 respuesta."
+		if count > 1 {
+			title, body = sender+" ha leído respuestas en Surichat", fmt.Sprintf("Ha leído %d respuestas.", count)
+		}
+		if cfg.language == "en" {
+			title, body = sender+" read your reply in Surichat", "1 reply read."
+			if count > 1 {
+				title, body = sender+" read replies in Surichat", fmt.Sprintf("%d replies read.", count)
+			}
+		}
+		return cfg.sendNotification(ctx, title, body)
+	}
 	title := sender + " ha escrito en Surichat"
 	layout := "02/01/2006 15:04 MST"
 	if cfg.language == "en" {
@@ -155,11 +180,15 @@ func (cfg gotifySettings) send(ctx context.Context, messages []gotifyChatMessage
 	for _, message := range messages {
 		lines = append(lines, message.body+" ("+message.at.Local().Format(layout)+")")
 	}
+	return cfg.sendNotification(ctx, title, strings.Join(lines, "\n"))
+}
+
+func (cfg gotifySettings) sendNotification(ctx context.Context, title, text string) error {
 	payload := struct {
 		Title    string `json:"title"`
 		Message  string `json:"message"`
 		Priority int    `json:"priority"`
-	}{Title: title, Message: strings.Join(lines, "\n"), Priority: 5}
+	}{Title: title, Message: text, Priority: 5}
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return errors.New("could not encode notification")

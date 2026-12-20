@@ -72,6 +72,8 @@ button:disabled { opacity: .65; cursor: default; }
 #messages li { width: fit-content; max-width: min(85%, 480px); border-radius: 12px; background: var(--message); padding: 8px 12px; overflow-wrap: anywhere; }
 #messages li.mine { align-self: end; background: var(--selected); }
 #messages .byline { display: block; color: var(--muted); font-size: .76rem; margin-bottom: 4px; }
+.message-receipt { display: inline-block; white-space: nowrap; margin-inline-start: .2em; }
+.message-receipt.is-read { color: #b8d5ff; font-weight: 700; }
 #messages p { white-space: pre-wrap; }
 .message-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .message-trigger { flex: none; width: 36px; min-height: 32px; padding: 0; margin: -6px -8px 0 0; background: transparent; color: var(--accent); line-height: 1; }

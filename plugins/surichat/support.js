@@ -68,6 +68,8 @@ const translations = {
   "Esta instalación de Silo no ofrece avisos de reproducción.": "This Silo installation does not offer playback notices.",
   "No se pudo preparar el aviso de reproducción.": "Could not prepare the playback notice.",
   "Usuario de Silo": "Silo user",
+  "Enviado": "Sent",
+  "Leído": "Read",
 };
 
 let viewer = "";
@@ -77,6 +79,7 @@ let accounts = [];
 let renderedAccounts = "";
 let unread = 0;
 let chatUnread = 0;
+let recipientReadThrough = 0;
 let status = "Abriendo la conversación…";
 let directoryStatus = "";
 let directoryUsers = [];
@@ -320,6 +323,13 @@ function render(scroll) {
     const info = document.createElement("span");
     info.className = "byline";
     info.textContent = message.sender + " · " + date.format(new Date(message.at));
+    if (!message.deleted && message.admin === admin) {
+      const receipt = document.createElement("span");
+      receipt.className = "message-receipt";
+      receipt.dataset.receipt = String(message.id);
+      receipt.setAttribute("role", "img");
+      info.append(" ", receipt);
+    }
     head.append(info);
     if (!message.deleted) head.append(messageActions(message));
     item.append(head);
@@ -330,6 +340,7 @@ function render(scroll) {
     return item;
   });
   el("messages").replaceChildren(...items);
+  renderReceipts();
   el("older").hidden = !more;
   el("empty").hidden = items.length > 0;
   el("empty").textContent = tr(admin && !selected ? "Selecciona una conversación o un usuario." : "Todavía no hay mensajes.");
@@ -337,6 +348,17 @@ function render(scroll) {
   renderUnread();
   if (scroll === "bottom") history.scrollTop = history.scrollHeight;
   if (scroll === "preserve") history.scrollTop = history.scrollHeight - offset;
+}
+
+function renderReceipts() {
+  for (const receipt of el("messages").querySelectorAll("[data-receipt]")) {
+    const read = Number(receipt.dataset.receipt) <= recipientReadThrough;
+    const label = tr(read ? "Leído" : "Enviado");
+    receipt.textContent = read ? "✓✓" : "✓";
+    receipt.classList.toggle("is-read", read);
+    receipt.title = label;
+    receipt.setAttribute("aria-label", label);
+  }
 }
 
 function unreadLabel(count) {
@@ -409,6 +431,8 @@ async function refresh(mode = "latest", autoRead = true) {
   accounts = data.accounts;
   unread = data.unread;
   chatUnread = data.chat_unread;
+  const previousReadThrough = recipientReadThrough;
+  recipientReadThrough = Math.max(recipientReadThrough, data.recipient_read_through ?? 0);
   if (viewer !== data.viewer) {
     viewer = data.viewer;
     try { language = localStorage.getItem(languageKey()) === "en" ? "en" : "es"; } catch {}
@@ -444,6 +468,7 @@ async function refresh(mode = "latest", autoRead = true) {
     }
   }
   if (applyDeletions(deleted) || scroll !== null) render(scroll ?? "preserve");
+  else if (recipientReadThrough !== previousReadThrough) renderReceipts();
   renderUnread();
   if (mode !== "latest" || status === "Vuelve a abrir Surichat desde tu sesión de Silo.") setStatus("");
   const activeMessages = el("messages").querySelectorAll("li:not(.removed)");
@@ -473,6 +498,7 @@ function run(mode) {
       renderDirectory();
       selected = null;
       messages = [];
+      recipientReadThrough = 0;
       replyingTo = deleteCursor = null;
       more = false;
       renderedAccounts = "";
@@ -495,6 +521,7 @@ function openChat(account) {
   revision++;
   selected = account;
   messages = [];
+  recipientReadThrough = 0;
   replyingTo = deleteCursor = null;
   more = false;
   chatUnread = 0;

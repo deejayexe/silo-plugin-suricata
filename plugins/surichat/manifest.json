@@ -1,6 +1,6 @@
 {
   "plugin_id": "local.surichat",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "checksum": "__CHECKSUM__",
   "silo_api_version": "v1",
   "supported_platforms": [
@@ -132,7 +132,7 @@
     {
       "key": "gotify",
       "title": "Gotify notifications (optional)",
-      "json_schema": "{\"type\": \"object\", \"properties\": {\"enabled\": {\"type\": \"boolean\", \"default\": false}, \"server_url\": {\"type\": \"string\"}, \"app_token\": {\"type\": \"string\", \"writeOnly\": true}, \"language\": {\"type\": \"string\", \"enum\": [\"es\", \"en\"], \"default\": \"es\"}}, \"additionalProperties\": false}",
+      "json_schema": "{\"type\": \"object\", \"properties\": {\"enabled\": {\"type\": \"boolean\", \"default\": false}, \"server_url\": {\"type\": \"string\"}, \"app_token\": {\"type\": \"string\", \"writeOnly\": true}, \"language\": {\"type\": \"string\", \"enum\": [\"es\", \"en\"], \"default\": \"es\"}, \"read_notices\": {\"type\": \"boolean\", \"default\": false}}, \"additionalProperties\": false}",
       "admin_form": {
         "fields": [
           {
@@ -164,6 +164,12 @@
               {"value": "en", "label": "English"}
             ],
             "description": "Set the language of the title and timestamp format."
+          },
+          {
+            "key": "read_notices",
+            "label": "Notify when users read replies",
+            "control": "ADMIN_FORM_CONTROL_SWITCH",
+            "description": "Send a Gotify notice when a user reads new administrator replies in Surichat."
           }
         ]
       }

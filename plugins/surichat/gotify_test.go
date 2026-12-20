@@ -47,7 +47,8 @@ func TestGotifyNotificationsFromChat(t *testing.T) {
 		{Key: "gotify", Value: &structpb.Struct{Fields: map[string]*structpb.Value{
 			"enabled": structpb.NewBoolValue(true), "server_url": structpb.NewStringValue(gotify.URL + "/gotify"),
 			"app_token": structpb.NewStringValue("Alegacy123"), "language": structpb.NewStringValue("es"),
-			"time_zone": structpb.NewStringValue("Ignored/LegacySetting"),
+			"read_notices": structpb.NewBoolValue(true),
+			"time_zone":    structpb.NewStringValue("Ignored/LegacySetting"),
 		}}},
 	}
 	if err := app.configure(t.Context(), entries); err != nil {
@@ -82,6 +83,44 @@ func TestGotifyNotificationsFromChat(t *testing.T) {
 	send(7, "Lucía", "user", "Otro chat", "", "", 201)
 	send(3, "Pedro", "user", "Tengo un problema\nY otra consulta", "", "", 201)
 	send(2, "Admin", "admin", "Respuesta del administrador", "3", "", 201)
+	send(2, "Admin", "admin", "Otra respuesta", "3", "", 201)
+
+	admin := httproute.Viewer{UserID: 2, Admin: true}
+	pedro := httproute.Viewer{UserID: 3, UserName: "Pedro"}
+	readThrough := func(viewer httproute.Viewer, user string, want int64) {
+		t.Helper()
+		out := app.state(t.Context(), db, viewer, user, "", "")
+		var data struct {
+			Through int64 `json:"recipient_read_through"`
+		}
+		if err := json.Unmarshal(out.Body, &data); err != nil || out.StatusCode != 200 || data.Through != want {
+			t.Fatalf("unexpected read cursor: %s (%v)", out.Body, err)
+		}
+	}
+	mark := func(viewer httproute.Viewer, user string, through int64, want int32) {
+		t.Helper()
+		encoded, err := json.Marshal(map[string]any{"token": app.token(viewer), "user": user, "through": through})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := app.markRead(t.Context(), db, cfg.gotify, viewer, &pb.HandleHTTPRequest{
+			Body: encoded, Headers: map[string]string{"Content-Type": "application/json"},
+		})
+		if out.StatusCode != want {
+			t.Fatalf("HTTP %d, want %d: %s", out.StatusCode, want, out.Body)
+		}
+	}
+	readThrough(admin, "3", 0)
+	mark(admin, "3", 3, 200)
+	readThrough(pedro, "", 3)
+	mark(pedro, "7", 5, 403)
+	mark(pedro, "", 3, 200)  // The user's own messages do not trigger a receipt.
+	mark(pedro, "", 99, 400) // An invalid cursor cannot trigger a notice.
+	mark(pedro, "", 5, 200)
+	readThrough(admin, "3", 5)
+	readThrough(admin, "7", 0)
+	mark(pedro, "", 5, 200)
+	mark(pedro, "", 4, 200)
 
 	rows, err := db.Query("SELECT sender, body, sent_at FROM message WHERE from_admin=0 ORDER BY id")
 	if err != nil {
@@ -107,8 +146,9 @@ func TestGotifyNotificationsFromChat(t *testing.T) {
 	if len(want["Pedro ha escrito en Surichat"]) != 2 || len(want["Lucía ha escrito en Surichat"]) != 1 {
 		t.Fatal("the original chat messages were not saved")
 	}
+	want["Pedro ha leído respuestas en Surichat"] = []string{"Ha leído 2 respuestas."}
 	deadline := time.After(gotifyBatchDelay + 5*time.Second)
-	for range 2 {
+	for range 3 {
 		select {
 		case received := <-inbox:
 			if lines, ok := want[received.Title]; !ok || received.Message != strings.Join(lines, "\n") {
@@ -116,7 +156,7 @@ func TestGotifyNotificationsFromChat(t *testing.T) {
 			}
 			delete(want, received.Title)
 		case <-deadline:
-			t.Fatal("did not receive both Gotify notifications")
+			t.Fatal("did not receive the expected Gotify notifications")
 		}
 	}
 	app.mu.Lock()

@@ -90,6 +90,7 @@ func (s *support) configure(_ context.Context, entries []*pb.ConfigEntry) error 
 				if err != nil {
 					log.Printf("surichat: Gotify configuration: %v", err)
 				} else {
+					gotify.readNotices = fields["read_notices"].GetBoolValue()
 					cfg.gotify = gotify
 				}
 			}
@@ -261,7 +262,7 @@ func (s *support) Handle(ctx context.Context, req *pb.HandleHTTPRequest) (*pb.Ha
 	case "/state":
 		return s.state(ctx, db, viewer, query(req, "user"), query(req, "before"), query(req, "after_delete")), nil
 	case "/read":
-		return s.markRead(ctx, db, viewer, req), nil
+		return s.markRead(ctx, db, cfg.gotify, viewer, req), nil
 	case "/delete":
 		return s.deleteMessage(ctx, db, viewer, req), nil
 	default:
@@ -291,14 +292,15 @@ type chatMessage struct {
 
 func (s *support) state(ctx context.Context, db *sql.DB, v httproute.Viewer, user, before, afterDelete string) *pb.HandleHTTPResponse {
 	out := struct {
-		Admin      bool          `json:"admin"`
-		Token      string        `json:"token"`
-		Accounts   []account     `json:"accounts"`
-		Messages   []chatMessage `json:"messages"`
-		More       bool          `json:"more"`
-		Viewer     string        `json:"viewer"`
-		Unread     int           `json:"unread"`
-		ChatUnread int           `json:"chat_unread"`
+		Admin       bool          `json:"admin"`
+		Token       string        `json:"token"`
+		Accounts    []account     `json:"accounts"`
+		Messages    []chatMessage `json:"messages"`
+		More        bool          `json:"more"`
+		Viewer      string        `json:"viewer"`
+		Unread      int           `json:"unread"`
+		ChatUnread  int           `json:"chat_unread"`
+		ReadThrough int64         `json:"recipient_read_through"`
 		deletionState
 	}{Admin: v.Admin, Token: s.token(v), Accounts: []account{}, Messages: []chatMessage{}, Viewer: strconv.Itoa(v.UserID)}
 	target := v.UserID
@@ -343,6 +345,10 @@ func (s *support) state(ctx context.Context, db *sql.DB, v httproute.Viewer, use
 		out.ChatUnread = out.Unread
 	}
 	if target > 0 {
+		if err := db.QueryRowContext(ctx, `SELECT COALESCE(MAX(last_id),0) FROM read_cursor
+			WHERE user_id=? AND viewer_admin=? AND (viewer_admin=1 OR viewer_id=user_id)`, target, !v.Admin).Scan(&out.ReadThrough); err != nil {
+			return databaseError(err)
+		}
 		deletions, err := readDeletionState(ctx, db, target, afterDelete)
 		if err != nil {
 			return databaseError(err)
@@ -385,7 +391,7 @@ func (s *support) state(ctx context.Context, db *sql.DB, v httproute.Viewer, use
 	return jsonResponse(200, out)
 }
 
-func (s *support) markRead(ctx context.Context, db *sql.DB, v httproute.Viewer, req *pb.HandleHTTPRequest) *pb.HandleHTTPResponse {
+func (s *support) markRead(ctx context.Context, db *sql.DB, cfg gotifySettings, v httproute.Viewer, req *pb.HandleHTTPRequest) *pb.HandleHTTPResponse {
 	kind, _, _ := mime.ParseMediaType(httproute.Header(req, "Content-Type"))
 	if kind != "application/json" {
 		return fail(415, "Se esperaba una solicitud JSON.")
@@ -410,7 +416,24 @@ func (s *support) markRead(ctx context.Context, db *sql.DB, v httproute.Viewer, 
 	} else if input.User != "" && input.User != strconv.Itoa(target) {
 		return fail(403, "Solo puedes ver tu conversación.")
 	}
-	result, err := db.ExecContext(ctx, `INSERT INTO read_cursor(viewer_id,viewer_admin,user_id,last_id)
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return databaseError(err)
+	}
+	defer tx.Rollback()
+	var notice gotifyChatMessage
+	if !v.Admin && cfg.readNotices && cfg.endpoint != "" {
+		err := tx.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(MAX(c.username),'')
+			FROM message m JOIN conversation c ON c.user_id=m.user_id
+			WHERE m.user_id=? AND m.id<=? AND m.from_admin=1 AND m.deleted=0
+			  AND m.id>COALESCE((SELECT last_id FROM read_cursor
+			    WHERE viewer_id=? AND viewer_admin=0 AND user_id=?),0)`,
+			target, input.Through, v.UserID, target).Scan(&notice.readCount, &notice.sender)
+		if err != nil {
+			return databaseError(err)
+		}
+	}
+	result, err := tx.ExecContext(ctx, `INSERT INTO read_cursor(viewer_id,viewer_admin,user_id,last_id)
         SELECT ?,?,user_id,id FROM message WHERE user_id=? AND id=?
         ON CONFLICT(viewer_id,viewer_admin,user_id) DO UPDATE SET last_id=MAX(last_id,excluded.last_id)`,
 		v.UserID, v.Admin, target, input.Through)
@@ -423,6 +446,16 @@ func (s *support) markRead(ctx context.Context, db *sql.DB, v httproute.Viewer, 
 	}
 	if count == 0 {
 		return fail(400, "Solicitud inválida.")
+	}
+	if err := tx.Commit(); err != nil {
+		return databaseError(err)
+	}
+	if notice.readCount > 0 {
+		notice.id, notice.userID, notice.at = input.Through, v.UserID, time.Now()
+		if v.UserName != "" {
+			notice.sender = v.UserName
+		}
+		s.queueGotify(cfg, notice)
 	}
 	return jsonResponse(200, map[string]bool{"ok": true})
 }

@@ -27,6 +27,8 @@ Open **Surichat** from the Silo Web user menu. Users can write to their Silo adm
 
 Surichat marks new messages as read when the latest message is visible. Press **Enter** to send or **Shift+Enter** to add a line break.
 
+One check means Surichat saved the message. Two checks mark it as read by the recipient in the chat.
+
 Open a message's **⋯** menu and select **Reply** to quote it. Select **Delete** on a message you sent to remove its text for both sides of the conversation. The history shows **Message deleted** where the original message appeared.
 
 ## Optional playback notices
@@ -51,5 +53,7 @@ Reminders use the server's public branding and include a sign-in link when a pub
 3. Choose **Español** or **English** for the notification title and date format. Gotify timestamps use the Silo server's local time.
 
 When a user writes to the administrator, Gotify receives the user's Silo name, the full message and its original chat timestamp. Messages from the same user within five seconds can appear together. Open the conversation in Surichat to mark it as read and stop its pending email reminders.
+
+Enable **Notify when users read replies** to receive a separate Gotify notice when a user reads new administrator replies. A notice includes the user's name and the number of replies read.
 
 Linux amd64 and arm64 · English and Spanish · [MIT License](LICENSE)
