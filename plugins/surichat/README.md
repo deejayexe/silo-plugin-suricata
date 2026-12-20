@@ -29,6 +29,13 @@ Surichat marks new messages as read when the latest message is visible. Press **
 
 Open a message's **⋯** menu and select **Reply** to quote it. Select **Delete** on a message you sent to remove its text for both sides of the conversation. The history shows **Message deleted** where the original message appeared.
 
+## Optional playback notices
+
+1. Keep the existing read key with `admin:monitor:read` and the internal Silo URL. Under **Playback notices (optional)**, enter a separate administrator key with `admin:sessions:control`.
+2. In the Surichat administrator panel, open **Notify active players**, select the sessions and send your notice. Paused sessions and players without native playback control are excluded.
+
+The player controls how long it displays the notice. The results distinguish player acknowledgement, unconfirmed dispatch, unavailable sessions and failures.
+
 ## Email reminders
 
 Enable **Email reminders** and enter your SMTP settings, a support mailbox address, and the public Silo URL. Surichat sends alerts about user messages to the support mailbox and alerts about replies to the user's Silo email address, when available.

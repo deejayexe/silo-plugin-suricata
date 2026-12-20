@@ -24,6 +24,7 @@
     <div class="layout">
       <aside id="panel" hidden>
         <h2>Conversaciones</h2>
+        <button id="open-playback-notice" type="button">Avisar durante la reproducción</button>
         <div class="directory">
           <label for="directory">Iniciar conversación</label>
           <select id="directory" disabled><option value="">Cargando usuarios…</option></select>
@@ -64,6 +65,23 @@
       </section>
     </div>
   </main>
+  <dialog id="playback-dialog" aria-labelledby="playback-title">
+    <form id="playback-form">
+      <header class="playback-heading">
+        <h2 id="playback-title">Aviso de reproducción</h2>
+        <button id="close-playback-notice" type="button" class="playback-secondary" autofocus>Cerrar</button>
+      </header>
+      <label id="playback-message-label" for="playback-message">Mensaje en pantalla</label>
+      <textarea id="playback-message" rows="3" maxlength="2000" required></textarea>
+      <div class="playback-heading">
+        <p id="playback-count"></p>
+        <button id="refresh-playback-sessions" type="button" class="playback-secondary">Actualizar sesiones</button>
+      </div>
+      <ul id="playback-targets" aria-labelledby="playback-count"></ul>
+      <p id="playback-status" role="status"></p>
+      <button id="send-playback-notice" type="submit" disabled>Enviar aviso</button>
+    </form>
+  </dialog>
   <div id="message-menu" role="group" aria-label="Acciones del mensaje" hidden>
     <button id="reply-action" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 7-5 5 5 5m-4-5h8a5 5 0 0 1 5 5v2"/></svg>

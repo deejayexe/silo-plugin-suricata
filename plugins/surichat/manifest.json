@@ -1,6 +1,6 @@
 {
   "plugin_id": "local.surichat",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "checksum": "__CHECKSUM__",
   "silo_api_version": "v1",
   "supported_platforms": [
@@ -167,6 +167,22 @@
           }
         ]
       }
+    },
+    {
+      "key": "playback_notices",
+      "title": "Playback notices (optional)",
+      "json_schema": "{\"type\":\"object\",\"properties\":{\"api_key\":{\"type\":\"string\",\"writeOnly\":true}},\"additionalProperties\":false}",
+      "admin_form": {
+        "fields": [
+          {
+            "key": "api_key",
+            "label": "Playback control API key",
+            "control": "ADMIN_FORM_CONTROL_PASSWORD",
+            "secret": true,
+            "description": "Use a separate administrator key with admin:sessions:control. Leave empty to disable playback notices."
+          }
+        ]
+      }
     }
   ],
   "http_routes": [
@@ -231,6 +247,18 @@
       "id": "directory",
       "method": "GET",
       "path": "/directory",
+      "access": "admin"
+    },
+    {
+      "id": "playback-sessions",
+      "method": "GET",
+      "path": "/playback-sessions",
+      "access": "admin"
+    },
+    {
+      "id": "playback-notice",
+      "method": "POST",
+      "path": "/playback-notice",
       "access": "admin"
     }
   ],

@@ -51,6 +51,7 @@ type support struct {
 
 type settings struct {
 	database, serverURL, apiKey string
+	playbackKey                 string
 	mail                        mailSettings
 	gotify                      gotifySettings
 }
@@ -72,6 +73,8 @@ func (s *support) configure(_ context.Context, entries []*pb.ConfigEntry) error 
 		switch entry.GetKey() {
 		case "support":
 			cfg.database, cfg.serverURL, cfg.apiKey = value("database"), value("server_url"), value("api_key")
+		case "playback_notices":
+			cfg.playbackKey = value("api_key")
 		case "mail":
 			cfg.mail = mailSettings{
 				enabled: fields["enabled"].GetBoolValue(), supportEmail: value("support_email"),
@@ -199,6 +202,21 @@ func (s *support) Handle(ctx context.Context, req *pb.HandleHTTPRequest) (*pb.Ha
 		return fail(401, "Abre Surichat desde tu sesión de Silo."), nil
 	}
 	path, method := req.GetPath(), req.GetMethod()
+	if (path == "/playback-sessions" && method == http.MethodGet) || (path == "/playback-notice" && method == http.MethodPost) {
+		if !viewer.Admin {
+			return fail(403, "Acceso reservado a administración."), nil
+		}
+		s.mu.Lock()
+		cfg := s.config
+		s.mu.Unlock()
+		if cfg.playbackKey == "" || cfg.apiKey == "" || cfg.serverURL == "" {
+			return fail(503, "Configura las claves de lectura y de avisos de reproducción."), nil
+		}
+		if method == http.MethodGet {
+			return s.playbackSessions(ctx, cfg, viewer, query(req, "cursor")), nil
+		}
+		return s.sendPlaybackNotice(ctx, cfg, viewer, req), nil
+	}
 	if method == http.MethodGet {
 		var name, mimeType string
 		switch path {

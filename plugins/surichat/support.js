@@ -53,6 +53,21 @@ const translations = {
   "No se pudo acceder al historial.": "Could not access the history.",
   "Configura la URL interna y la clave de Silo para iniciar chats.": "Configure the internal Silo URL and API key to start chats.",
   "No se pudo consultar las cuentas del servidor.": "Could not look up accounts on the server.",
+  "Avisar durante la reproducción": "Notify active players",
+  "Aviso de reproducción": "Playback notice",
+  "Cerrar": "Close",
+  "Mensaje en pantalla": "On-screen message",
+  "Actualizar sesiones": "Refresh sessions",
+  "Enviar aviso": "Send notice",
+  "Consultando sesiones…": "Looking up sessions…",
+  "No hay sesiones en reproducción que admitan avisos.": "No playing sessions support notices.",
+  "Configura las claves de lectura y de avisos de reproducción.": "Configure the read and playback notice API keys.",
+  "Revisa el permiso admin:sessions:control de la clave de avisos.": "Check the notice API key's admin:sessions:control scope.",
+  "Revisa el permiso admin:monitor:read de la clave de lectura.": "Check the read API key's admin:monitor:read scope.",
+  "No se pudo consultar la reproducción en Silo.": "Could not look up playback sessions in Silo.",
+  "Esta instalación de Silo no ofrece avisos de reproducción.": "This Silo installation does not offer playback notices.",
+  "No se pudo preparar el aviso de reproducción.": "Could not prepare the playback notice.",
+  "Usuario de Silo": "Silo user",
 };
 
 let viewer = "";
@@ -92,6 +107,9 @@ function renderLanguage() {
     "#older": "Ver mensajes anteriores",
     "label[for=message]": "Mensaje", "#read": "Marcar como leído", "#cancel-reply": "Cancelar respuesta",
     "#reply-action span": "Responder", "#delete-action span": "Eliminar",
+    "#open-playback-notice": "Avisar durante la reproducción", "#playback-title": "Aviso de reproducción",
+    "#close-playback-notice": "Cerrar", "#playback-message-label": "Mensaje en pantalla",
+    "#refresh-playback-sessions": "Actualizar sesiones", "#send-playback-notice": "Enviar aviso",
   })) document.querySelector(selector).textContent = tr(label);
   el("send").setAttribute("aria-label", tr("Enviar"));
   el("send").title = tr("Enviar");
@@ -670,6 +688,147 @@ el("read").addEventListener("click", async () => {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && !marking) run("latest");
 });
+
+const playbackDialog = el("playback-dialog");
+const playbackForm = el("playback-form");
+const playbackMessage = el("playback-message");
+const playbackTargets = el("playback-targets");
+let playbackLoading = false;
+let playbackSending = false;
+let playbackSent = false;
+let playbackSessions = [];
+
+function selectedPlaybackSessions() {
+  return playbackSessions.filter(session => session.checkbox.checked);
+}
+
+function renderPlaybackControls() {
+  const selected = selectedPlaybackSessions();
+  const users = new Set(selected.map(session => session.user_id || session.username || session.session_id)).size;
+  el("playback-count").textContent = language === "en"
+    ? `${users} selected users · ${selected.length} sessions`
+    : `${users} usuarios seleccionados · ${selected.length} sesiones`;
+  const busy = playbackLoading || playbackSending;
+  el("refresh-playback-sessions").disabled = busy;
+  el("send-playback-notice").disabled = busy || playbackSent || !selected.length || !playbackMessage.value.trim();
+  el("close-playback-notice").disabled = busy;
+  playbackMessage.readOnly = playbackSending || playbackSent;
+}
+
+async function fetchPlaybackSessions() {
+  let cursor = "";
+  const cursors = new Set();
+  const sessions = new Map();
+  do {
+    const page = await request("playback-sessions?" + new URLSearchParams({ cursor }));
+    for (const session of page.items) sessions.set(session.session_id, session);
+    cursor = page.next_cursor || "";
+    if (cursor && (cursors.has(cursor) || cursors.size >= 100)) {
+      throw new Error("No se pudo consultar la reproducción en Silo.");
+    }
+    cursors.add(cursor);
+  } while (cursor);
+  return sessions;
+}
+
+async function loadPlaybackSessions() {
+  if (playbackLoading || playbackSending) return;
+  playbackLoading = true;
+  if (playbackSent) playbackMessage.value = "";
+  playbackSent = false;
+  playbackSessions = [];
+  playbackTargets.replaceChildren();
+  el("playback-status").textContent = tr("Consultando sesiones…");
+  renderPlaybackControls();
+  try {
+    const sessions = await fetchPlaybackSessions();
+    for (const session of sessions.values()) {
+      const row = document.createElement("li");
+      row.className = "playback-target";
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = true;
+      checkbox.addEventListener("change", renderPlaybackControls);
+      const details = document.createElement("span");
+      const name = document.createElement("strong");
+      name.textContent = [session.username || tr("Usuario de Silo"), session.profile_name].filter(Boolean).join(" · ");
+      details.append(name, [session.device, session.media_title].filter(Boolean).join(" · "));
+      label.append(checkbox, details);
+      row.append(label);
+      playbackTargets.append(row);
+      playbackSessions.push({ ...session, checkbox });
+    }
+    el("playback-status").textContent = sessions.size ? "" : tr("No hay sesiones en reproducción que admitan avisos.");
+  } catch (error) {
+    el("playback-status").textContent = tr(error.message);
+  } finally {
+    playbackLoading = false;
+    renderPlaybackControls();
+  }
+}
+
+el("open-playback-notice").addEventListener("click", () => {
+  if (!admin || playbackDialog.open) return;
+  playbackDialog.showModal();
+  void loadPlaybackSessions();
+});
+el("close-playback-notice").addEventListener("click", () => playbackDialog.close());
+playbackDialog.addEventListener("cancel", event => {
+  if (playbackSending || playbackLoading) event.preventDefault();
+});
+el("refresh-playback-sessions").addEventListener("click", loadPlaybackSessions);
+playbackMessage.addEventListener("input", renderPlaybackControls);
+playbackForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!admin || playbackLoading || playbackSending || playbackSent) return;
+  const targets = selectedPlaybackSessions();
+  const message = playbackMessage.value.trim();
+  if (!targets.length || !message) return;
+  playbackSending = true;
+  for (const session of playbackSessions) session.checkbox.disabled = true;
+  renderPlaybackControls();
+  const counts = { acknowledged: 0, dispatched: 0, unavailable: 0, failed: 0, unknown: 0 };
+  const status = el("playback-status");
+  status.textContent = tr("Consultando sesiones…");
+  let currentSessions;
+  try {
+    currentSessions = await fetchPlaybackSessions();
+  } catch (error) {
+    status.textContent = tr(error.message);
+    playbackSending = false;
+    for (const session of playbackSessions) session.checkbox.disabled = false;
+    renderPlaybackControls();
+    return;
+  }
+  const currentTargets = targets.map(target => currentSessions.get(target.session_id)).filter(Boolean);
+  counts.unavailable = targets.length - currentTargets.length;
+  status.textContent = language === "en" ? "Sending notices…" : "Enviando avisos…";
+  const pending = currentTargets.values();
+  async function sendNotices() {
+    for (const session of pending) {
+      const { session_id, command_id, sequence, signature } = session;
+      try {
+        const { result } = await request("playback-notice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token, message, target: { session_id, command_id, sequence, signature } }),
+        });
+        counts[Object.hasOwn(counts, result) ? result : "unknown"]++;
+      } catch {
+        counts.unknown++;
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(3, currentTargets.length) }, sendNotices));
+  playbackSending = false;
+  playbackSent = true;
+  renderPlaybackControls();
+  status.textContent = language === "en"
+    ? `Confirmed ${counts.acknowledged} · Unconfirmed ${counts.dispatched} · Unavailable ${counts.unavailable} · Failed ${counts.failed} · Unknown ${counts.unknown}`
+    : `Confirmados ${counts.acknowledged} · Sin confirmación ${counts.dispatched} · No disponibles ${counts.unavailable} · Fallidos ${counts.failed} · Resultado incierto ${counts.unknown}`;
+});
+
 renderLanguage();
 run("open");
 setInterval(() => { if (!document.hidden && !sending && !removing && !marking) run("latest"); }, 5000);
