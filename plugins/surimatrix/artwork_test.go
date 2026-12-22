@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -53,6 +54,37 @@ func TestProfileArtworkFailureIsRetryable(t *testing.T) {
 	_, err := enrich(context.Background(), config{SiloURL: srv.URL, SiloKey: "bad-key"}, item{ID: "movie-1"})
 	if err == nil || !strings.Contains(err.Error(), "HTTP 401") {
 		t.Fatal(err)
+	}
+}
+func TestMissingCatalogDetailKeepsNotificationMetadata(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v2/catalog/items/series-1":
+			w.WriteHeader(http.StatusNotFound)
+		case "/api/v2/catalog/items/movie-1":
+			w.WriteHeader(http.StatusUnauthorized)
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	}))
+	defer srv.Close()
+	old := http.DefaultTransport
+	http.DefaultTransport = srv.Client().Transport
+	t.Cleanup(func() { http.DefaultTransport = old })
+
+	c := config{SiloURL: srv.URL, SiloKey: "one-key", profileID: "primary"}
+	episode := item{ID: "episode-1", Type: "episode", SeriesID: "series-1", Title: "Example", Overview: "Listing overview"}
+	got, err := enrich(t.Context(), c, episode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Poster != "" || got.ID != episode.ID || got.Title != episode.Title || got.Overview != episode.Overview {
+		t.Fatalf("unexpected fallback: %+v", got)
+	}
+	_, err = enrich(t.Context(), c, item{ID: "movie-1", Type: "movie"})
+	if !errors.Is(err, siloHTTPStatus(http.StatusUnauthorized)) {
+		t.Fatalf("authorization failure was not preserved: %v", err)
 	}
 }
 func TestArtworkURL(t *testing.T) {

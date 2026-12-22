@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"strings"
 )
@@ -67,6 +68,10 @@ func enrich(ctx context.Context, c config, i item) (item, error) {
 		}
 		var raw json.RawMessage
 		if err := siloJSON(ctx, c, "/api/v2/catalog/items/"+url.PathEscape(lookupID), c.SiloKey, c.profileID, &raw); err != nil {
+			if errors.Is(err, siloHTTPStatus(http.StatusNotFound)) {
+				slog.Info("Surimatrix: catalog detail unavailable", "content_id", i.ID, "lookup_id", lookupID)
+				return i, nil
+			}
 			return i, fmt.Errorf("Read Silo poster detail: %w", err)
 		}
 		obj, err := detailObject(raw)
