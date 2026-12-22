@@ -87,7 +87,7 @@ Posters are obtained from Silo's item-detail API. Relative image URLs are resolv
 
 Images are encrypted before upload. Notifications use native `m.image` attachments with captions and a separate filename, explicitly sent inside `m.room.encrypted`. Without an image, `m.text` is also encrypted. `mxc://` is Matrix's normal internal media reference.
 
-Keys, catalog cursors, pending groups and transaction IDs are persisted. Failed automatic poster lookups/downloads remain pending for retry. Already delivered notifications are not repeated automatically after an update. Matrix retry deduplication depends on retaining the token.
+Keys, catalog cursors, pending groups and transaction IDs are persisted. Automatic notifications use the catalog listing and send without an image if item detail returns HTTP 404. If an image download returns an unsuccessful HTTP status, the notification also goes out without an image. Other poster errors remain pending for retry. Already delivered notifications are not repeated automatically after an update. Matrix retry deduplication depends on retaining the token.
 
 Interactive SAS/QR verification, cross-signing and Matrix backup recovery are not included. Element may flag an unverified bot device even when it can decrypt its images. Sync runs during tasks and tests rather than continuously.
 

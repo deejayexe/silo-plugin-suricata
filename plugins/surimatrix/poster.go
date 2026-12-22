@@ -3,12 +3,17 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
 	"time"
 )
+
+type posterHTTPStatus int
+
+func (s posterHTTPStatus) Error() string { return fmt.Sprintf("Poster download: HTTP %d", int(s)) }
 
 // Posters carry no Silo or Matrix authorization headers. Validate DNS at dial
 // time and every redirect, rather than trusting an artwork URL from metadata.
@@ -58,8 +63,12 @@ func downloadPoster(ctx context.Context, raw string) ([]byte, string, error) {
 		return nil, "", e
 	}
 	defer r.Body.Close()
-	if r.StatusCode != 200 {
-		return nil, "", errors.New("Unable to download the poster")
+	return readPoster(r)
+}
+
+func readPoster(r *http.Response) ([]byte, string, error) {
+	if r.StatusCode != http.StatusOK {
+		return nil, "", posterHTTPStatus(r.StatusCode)
 	}
 	b, e := io.ReadAll(io.LimitReader(r.Body, (10<<20)+1))
 	if e != nil {

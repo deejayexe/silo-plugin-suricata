@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -253,7 +254,11 @@ func scan(ctx context.Context, c config, m *matrixClient) error {
 			var e error
 			data, mime, e = downloadPoster(ctx, first.Poster)
 			if e != nil {
-				return fmt.Errorf("Poster pending retry: %w", e)
+				var status posterHTTPStatus
+				if !errors.As(e, &status) {
+					return fmt.Errorf("Poster pending retry: %w", e)
+				}
+				slog.Info("Surimatrix: poster download unavailable; sending text", "content_id", first.ID, "http_status", int(status))
 			}
 		}
 		ids := make([]string, len(b.Items))
