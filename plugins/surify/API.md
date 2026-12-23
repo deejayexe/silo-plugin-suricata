@@ -1,4 +1,4 @@
-# Surify API — 0.0.3
+# Surify API — 0.0.4
 
 Every route, including the settings page, state, documentation and logo, requires
 an administrator on their primary Silo profile. The manifest uses admin access and
@@ -68,8 +68,9 @@ Library and media-type filters apply; playback-only filters do not. Movie and
 episode rows are announced; a series container does not produce a duplicate
 alert alongside its episodes. The title, year, episode numbers, resolution and
 codecs, genres and available TMDB/IMDb ratings come from Silo. The optional host ListLibraryMedia/ResolveCatalogImageURLs
-methods enrich exact content-ID matches with synopsis and artwork. Hosts that do
-not implement them still receive text notifications. Availability of synopsis and artwork varies by Silo version, so images cannot be guaranteed. Public/resolved artwork URLs use Gotify Markdown and
+methods enrich exact content-ID matches with synopsis and artwork. If artwork is missing, Surify reads the catalog
+detail with the configured Silo key and its primary profile. For an episode it looks for the series poster first.
+The notification is sent as text when an image URL is unavailable. Public artwork URLs use Gotify Markdown and
 `client::notification.bigImageUrl`; rendering depends on the receiving client.
 No Silo API credential is placed in an image URL.
 

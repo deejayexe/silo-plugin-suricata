@@ -22,6 +22,9 @@ type recentFixture struct {
 	mu       sync.Mutex
 	pages    map[string][]catalogAddition
 	next     map[string]string
+	posters  map[string]string
+	profiles int
+	details  []string
 	sent     []receivedMessage
 	failPush bool
 	role     string
@@ -30,7 +33,7 @@ type recentFixture struct {
 
 func recentTest(t *testing.T) *recentFixture {
 	t.Helper()
-	f := &recentFixture{p: testPlugin(t), start: time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC), pages: map[string][]catalogAddition{}, next: map[string]string{}, role: "admin"}
+	f := &recentFixture{p: testPlugin(t), start: time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC), pages: map[string][]catalogAddition{}, next: map[string]string{}, posters: map[string]string{}, role: "admin"}
 	push := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -53,6 +56,9 @@ func recentTest(t *testing.T) *recentFixture {
 		switch r.URL.Path {
 		case "/api/v2/admin/users/7":
 			_ = json.NewEncoder(w).Encode(map[string]any{"id": "7", "role": f.role, "enabled": true})
+		case "/api/v2/profiles":
+			f.profiles++
+			fmt.Fprint(w, `{"items":[{"id":"other","is_primary":false},{"id":"key-primary","is_primary":true}]}`)
 		case "/api/v2/admin/catalog/items":
 			if r.URL.Query().Get("added_after") == "" || r.URL.Query().Get("limit") != "20" {
 				t.Error("catalog must be bounded and time-filtered")
@@ -61,6 +67,18 @@ func recentTest(t *testing.T) *recentFixture {
 			f.queries = append(f.queries, cursor)
 			_ = json.NewEncoder(w).Encode(map[string]any{"items": f.pages[cursor], "page": map[string]any{"has_more": f.next[cursor] != "", "next_cursor": f.next[cursor]}})
 		default:
+			if id, ok := strings.CutPrefix(r.URL.Path, "/api/v2/catalog/items/"); ok {
+				if got := r.Header.Get("X-Profile-Id"); got != "key-primary" {
+					t.Errorf("detail requested with profile %q", got)
+				}
+				f.details = append(f.details, id)
+				if poster := f.posters[id]; poster != "" {
+					_ = json.NewEncoder(w).Encode(map[string]string{"content_id": id, "poster_url": poster})
+				} else {
+					w.WriteHeader(http.StatusNotFound)
+				}
+				return
+			}
 			t.Errorf("unexpected API route %s", r.URL.Path)
 			w.WriteHeader(404)
 		}
@@ -208,6 +226,54 @@ func TestRecentlyAddedArtworkAndMetadataFromSiloHost(t *testing.T) {
 	}
 	if !strings.Contains(f.sent[0].Message, "https://silo.example.com/item/one") {
 		t.Fatal("content link missing")
+	}
+	if f.profiles != 0 || len(f.details) != 0 {
+		t.Fatal("usable host artwork must not require a detail lookup")
+	}
+}
+func TestRecentlyAddedPosterFallsBackToCatalogAPI(t *testing.T) {
+	f := recentTest(t)
+	movie := f.item("movie", 1)
+	first, second := f.item("episode-1", 2), f.item("episode-2", 3)
+	first.Type, first.SeriesID = "episode", "series"
+	second.Type, second.SeriesID = "episode", "series"
+	f.pages[""] = []catalogAddition{movie, first, second, f.item("no-poster", 4)}
+	f.posters["movie"] = "https://cdn.example/poster.webp?sig=opaque"
+	f.posters["series"] = "/api/v2/artwork/series%2Bposter.webp?exp=1800000000&sig=a%2Bb"
+
+	if _, err := f.p.runRecentlyAdded(t.Context(), f.start.Add(10*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.profiles != 1 || strings.Join(f.details, ",") != "movie,series,no-poster" {
+		t.Fatalf("profile requests: %d, detail requests: %v", f.profiles, f.details)
+	}
+	if len(f.sent) != 4 {
+		t.Fatalf("sent %d alerts, want 4", len(f.sent))
+	}
+	const seriesPoster = "https://silo.example.com/api/v2/artwork/series%2Bposter.webp?exp=1800000000&sig=a%2Bb"
+	expected := map[string]string{
+		"New in Silo: Movie movie":     "https://cdn.example/poster.webp?sig=opaque",
+		"New in Silo: Movie episode-1": seriesPoster,
+		"New in Silo: Movie episode-2": seriesPoster,
+		"New in Silo: Movie no-poster": "",
+	}
+	for _, msg := range f.sent {
+		want, ok := expected[msg.Title]
+		if !ok {
+			t.Errorf("unexpected alert: %+v", msg)
+			continue
+		}
+		delete(expected, msg.Title)
+		notification := msg.Extras["client::notification"].(map[string]any)
+		if want == "" {
+			if _, exists := notification["bigImageUrl"]; exists || strings.Contains(msg.Message, "![Silo poster]") {
+				t.Errorf("missing artwork must be sent without an image: %+v", msg)
+			}
+		} else if notification["bigImageUrl"] != want || !strings.Contains(msg.Message, "![Silo poster]("+want+")") {
+			t.Errorf("alert did not contain poster %q: %+v", want, msg)
+		}
 	}
 }
 func TestRecentlyAddedMissingOptionalHostAPIStillDelivers(t *testing.T) {

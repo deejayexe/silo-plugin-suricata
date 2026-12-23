@@ -556,6 +556,7 @@ func (e *siloStatusError) Error() string {
 // siloRequest is one call to Silo's API with a bearer key.
 type siloRequest struct {
 	method, baseURL, apiKey, path string
+	profileID                     string
 	body                          any
 	ifMatch                       string
 	// respHeader, when set, receives the answer's headers (any status).
@@ -585,6 +586,9 @@ func siloCall(ctx context.Context, client *http.Client, timeout time.Duration, r
 	}
 	req.Header.Set("Authorization", "Bearer "+r.apiKey)
 	req.Header.Set("Accept", "application/json")
+	if r.profileID != "" {
+		req.Header.Set("X-Profile-Id", r.profileID)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

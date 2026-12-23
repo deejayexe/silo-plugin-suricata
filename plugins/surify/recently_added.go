@@ -28,6 +28,7 @@ type catalogAddition struct {
 	Type          string    `json:"type"`
 	Title         string    `json:"title"`
 	Year          int       `json:"year"`
+	SeriesID      string    `json:"series_id"`
 	SeriesTitle   string    `json:"series_title"`
 	Season        *int      `json:"season_number"`
 	Episode       *int      `json:"episode_number"`
@@ -139,6 +140,7 @@ func (p *Plugin) runRecentlyAdded(ctx context.Context, now time.Time) (map[strin
 	if err != nil {
 		return nil, err
 	}
+	posterFor := p.silo.recentPosterLookup(base, cfg.monitorKey(), p.publicBaseURL(ctx))
 	pages := 0
 	for _, a := range admins {
 		id := strconv.Itoa(a.UserID)
@@ -211,6 +213,7 @@ func (p *Plugin) runRecentlyAdded(ctx context.Context, now time.Time) (map[strin
 				continue
 			}
 			item = p.enrichAddition(enrichCtx, item)
+			item.PosterURL = posterFor(enrichCtx, item)
 			r.vars = item.variables()
 			recipients = append(recipients, r)
 		}
