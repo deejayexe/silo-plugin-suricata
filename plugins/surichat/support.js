@@ -8,6 +8,7 @@ base.hash = "";
 
 const translations = {
   "Volver": "Back",
+  "El acceso a tus bibliotecas está pausado. Escribe aquí para contactar con un administrador de Silo.": "Your library access is paused. Write here to contact a Silo administrator.",
   "Chat privado de soporte para usuarios de Silo.": "Private support chat for Silo users.",
   "Usuario": "User",
   "Iniciar conversación": "Start a conversation",
@@ -72,6 +73,7 @@ const translations = {
   "Leído": "Read",
 };
 
+const libraryNoticeText = "El acceso a tus bibliotecas está pausado. Escribe aquí para contactar con un administrador de Silo.";
 let viewer = "";
 let language = "es";
 let date;
@@ -105,6 +107,7 @@ function renderLanguage() {
   document.title = "Surichat · Silo";
   el("language").value = language;
   for (const [selector, label] of Object.entries({
+    "#library-notice": libraryNoticeText,
     "#back": "Volver", "#intro": "Chat privado de soporte para usuarios de Silo.", "label[for=language]": "Idioma", "#panel h2": "Conversaciones",
     "label[for=directory]": "Iniciar conversación", "#retry-directory": "Reintentar",
     "#older": "Ver mensajes anteriores",
@@ -335,7 +338,7 @@ function render(scroll) {
     item.append(head);
     if (message.reply) item.append(quoteMessage(message.reply));
     const body = document.createElement("p");
-    body.textContent = message.deleted ? tr("Mensaje eliminado") : message.body;
+    body.textContent = message.deleted ? tr("Mensaje eliminado") : message.automatic ? tr(message.body) : message.body;
     item.append(body);
     return item;
   });
@@ -420,6 +423,7 @@ async function refresh(mode = "latest", autoRead = true) {
     return;
   }
   admin = data.admin;
+  el("library-notice").hidden = !data.library_paused;
   const siloPath = base.pathname.split("/api/v2/plugin-content/")[0];
   const back = el("back");
   back.href = siloPath + "/";

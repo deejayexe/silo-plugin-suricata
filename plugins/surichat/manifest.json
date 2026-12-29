@@ -1,6 +1,6 @@
 {
   "plugin_id": "local.surichat",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "checksum": "__CHECKSUM__",
   "silo_api_version": "v1",
   "supported_platforms": [
@@ -15,6 +15,12 @@
   ],
   "category": "Chat",
   "capabilities": [
+    {
+      "type": "event_consumer.v1",
+      "id": "library_notices",
+      "display_name": "Library access notices",
+      "subscriptions": ["plugin.local.suripanel.library-access"]
+    },
     {
       "type": "http_routes.v1",
       "id": "support",

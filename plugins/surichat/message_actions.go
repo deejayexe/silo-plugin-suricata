@@ -29,6 +29,7 @@ func migrateMessageActions(ctx context.Context, db *sql.DB) error {
 		{"author_id", `ALTER TABLE message ADD COLUMN author_id INTEGER NOT NULL DEFAULT 0;
  UPDATE message SET author_id=user_id WHERE from_admin=0;`},
 		{"reply_to", `ALTER TABLE message ADD COLUMN reply_to INTEGER`},
+		{"automatic", `ALTER TABLE message ADD COLUMN automatic INTEGER NOT NULL DEFAULT 0`},
 		{"deleted", `ALTER TABLE message ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;
  CREATE INDEX message_deletions ON message(user_id,deleted) WHERE deleted>0;`},
 	} {

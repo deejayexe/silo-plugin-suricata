@@ -115,3 +115,15 @@ button:disabled { opacity: .65; cursor: default; }
   .top > :first-child { flex-basis: 100%; }
   .top { gap: 12px; }
 }
+
+
+.library-notice {
+  margin: .75rem 1rem 0;
+  padding: .65rem .85rem;
+  border: 1px solid #576ca8;
+  border-radius: .6rem;
+  background: #22315b;
+  color: #f0f3ff;
+  font-size: .9rem;
+  line-height: 1.45;
+}

@@ -40,6 +40,7 @@ var version string
 type support struct {
 	pb.UnimplementedHttpRoutesServer
 	pb.UnimplementedScheduledTaskServer
+	pb.UnimplementedEventConsumerServer
 	mu            sync.Mutex
 	config        settings
 	db            *sql.DB
@@ -62,7 +63,7 @@ func main() {
 		log.Fatal(err)
 	}
 	manifest, _ := assets.ReadFile("manifest.json")
-	runtime.ServeManifestWithOptions(manifest, version, runtime.CapabilityServers{HttpRoutes: app, ScheduledTask: app}, runtime.WithConfigure(app.configure))
+	runtime.ServeManifestWithOptions(manifest, version, runtime.CapabilityServers{HttpRoutes: app, ScheduledTask: app, EventConsumer: app}, runtime.WithConfigure(app.configure))
 }
 
 func (s *support) configure(_ context.Context, entries []*pb.ConfigEntry) error {
@@ -155,6 +156,9 @@ func (s *support) storage(ctx context.Context) (*sql.DB, settings, error) {
    last_id INTEGER NOT NULL, PRIMARY KEY(viewer_id, viewer_admin, user_id)
  );
  CREATE INDEX IF NOT EXISTS read_cursor_conversation ON read_cursor(user_id, viewer_admin, last_id);
+ CREATE TABLE IF NOT EXISTS library_notice (
+   user_id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, paused INTEGER NOT NULL
+ );
  CREATE TABLE IF NOT EXISTS mail_reminder (
    user_id INTEGER PRIMARY KEY, attempted_at INTEGER NOT NULL
  );`)
@@ -287,20 +291,22 @@ type chatMessage struct {
 	At        string        `json:"at"`
 	Deleted   bool          `json:"deleted,omitempty"`
 	CanDelete bool          `json:"can_delete,omitempty"`
+	Automatic bool          `json:"automatic,omitempty"`
 	Reply     *messageQuote `json:"reply,omitempty"`
 }
 
 func (s *support) state(ctx context.Context, db *sql.DB, v httproute.Viewer, user, before, afterDelete string) *pb.HandleHTTPResponse {
 	out := struct {
-		Admin       bool          `json:"admin"`
-		Token       string        `json:"token"`
-		Accounts    []account     `json:"accounts"`
-		Messages    []chatMessage `json:"messages"`
-		More        bool          `json:"more"`
-		Viewer      string        `json:"viewer"`
-		Unread      int           `json:"unread"`
-		ChatUnread  int           `json:"chat_unread"`
-		ReadThrough int64         `json:"recipient_read_through"`
+		Admin         bool          `json:"admin"`
+		Token         string        `json:"token"`
+		Accounts      []account     `json:"accounts"`
+		Messages      []chatMessage `json:"messages"`
+		More          bool          `json:"more"`
+		Viewer        string        `json:"viewer"`
+		Unread        int           `json:"unread"`
+		ChatUnread    int           `json:"chat_unread"`
+		ReadThrough   int64         `json:"recipient_read_through"`
+		LibraryPaused bool          `json:"library_paused,omitempty"`
 		deletionState
 	}{Admin: v.Admin, Token: s.token(v), Accounts: []account{}, Messages: []chatMessage{}, Viewer: strconv.Itoa(v.UserID)}
 	target := v.UserID
@@ -336,7 +342,11 @@ func (s *support) state(ctx context.Context, db *sql.DB, v httproute.Viewer, use
 		return fail(403, "Solo puedes ver tu conversación.")
 	}
 	if !v.Admin {
-		err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM message m
+		err := db.QueryRowContext(ctx, `SELECT COALESCE((SELECT paused FROM library_notice WHERE user_id=?),0)`, target).Scan(&out.LibraryPaused)
+		if err != nil {
+			return databaseError(err)
+		}
+		err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM message m
           LEFT JOIN read_cursor r ON r.viewer_id=m.user_id AND r.user_id=m.user_id AND r.viewer_admin=0
           WHERE m.user_id=? AND m.from_admin=1 AND m.deleted=0 AND m.id>COALESCE(r.last_id,0)`, target).Scan(&out.Unread)
 		if err != nil {
@@ -358,7 +368,7 @@ func (s *support) state(ctx context.Context, db *sql.DB, v httproute.Viewer, use
 		if deletions.ResetHistory || cursor <= 0 {
 			cursor = 1<<63 - 1
 		}
-		rows, err := db.QueryContext(ctx, `SELECT m.id,m.sender,m.from_admin,m.body,m.sent_at,m.deleted>0,
+		rows, err := db.QueryContext(ctx, `SELECT m.id,m.sender,m.from_admin,m.body,m.sent_at,m.deleted>0,m.automatic,
    m.author_id=? AND m.deleted=0, COALESCE(q.id,0),COALESCE(q.sender,''),
    CASE WHEN length(q.body)>160 THEN substr(q.body,1,160)||'…' ELSE COALESCE(q.body,'') END,
    COALESCE(q.deleted>0,0)
@@ -371,7 +381,7 @@ func (s *support) state(ctx context.Context, db *sql.DB, v httproute.Viewer, use
 		for rows.Next() {
 			var m chatMessage
 			var quote messageQuote
-			if err := rows.Scan(&m.ID, &m.Sender, &m.Admin, &m.Body, &m.At, &m.Deleted, &m.CanDelete,
+			if err := rows.Scan(&m.ID, &m.Sender, &m.Admin, &m.Body, &m.At, &m.Deleted, &m.Automatic, &m.CanDelete,
 				&quote.ID, &quote.Sender, &quote.Body, &quote.Deleted); err != nil {
 				return databaseError(err)
 			}
